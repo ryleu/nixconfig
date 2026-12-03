@@ -5,5 +5,7 @@
       # accept DNS config
       extraSetFlags = [ "--accept-dns=true" ];
     };
+
+    networking.firewall.trustedInterfaces = [ "tailscale0" ];
   };
 }

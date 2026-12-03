@@ -1,6 +1,8 @@
 # cubecoders AMP game server panel
 # https://github.com/MitchTalmadge/AMP-dockerized
 {
+  requires.amp = [ "caddy" ];
+
   settings.amp =
     { lib, ... }:
     {
@@ -12,6 +14,11 @@
             Port for the web interface. Only read when the main instance is
             first created; change it inside AMP after that.
           '';
+        };
+        httpsPort = lib.mkOption {
+          type = lib.types.port;
+          default = 8443;
+          description = "Port caddy serves the web interface on, over https.";
         };
         lanPorts = lib.mkOption {
           type = lib.types.listOf (
@@ -45,7 +52,7 @@
     in
     {
       # default admin password
-      age.secrets.amp-env.file = ../../secrets/obelisk-amp-env.age;
+      age.secrets.amp-env.file = ../../../secrets/obelisk-amp-env.age;
 
       # service user for running the container
       users.users.amp = {
@@ -82,10 +89,15 @@
         extraOptions = [ "--network=host" ];
       };
 
+      parts.caddy.sites.amp = {
+        # AMP only works at the top level
+        port = amp.httpsPort;
+        upstream = "localhost:${toString amp.webPort}";
+        description = "Game server panel";
+        icon = "mdi-gamepad-variant";
+      };
+
       networking.firewall = {
-        # the web ui and every game port, over the tailnet only
-        trustedInterfaces = [ "tailscale0" ];
-        # everyone else gets just these
         allowedTCPPortRanges = amp.lanPorts;
         allowedUDPPortRanges = amp.lanPorts;
       };
