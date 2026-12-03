@@ -13,6 +13,8 @@
           "wyleu"
         ];
 
+        connect-timeout = 5;
+        fallback = true;
         substituters = [ "https://cache.ryleu.me/astra" ];
         trusted-public-keys = [ "astra:d9bYlP7iR2odaZA2hYYuZRfaeN89lK+W1hiw6THibeQ=" ];
       };
