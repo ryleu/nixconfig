@@ -18,6 +18,19 @@ you can read up on my hardware [here](./hardware/README.md).
 
 ## installing a new machine
 
+build the installer ISO and copy it onto a ventoy drive:
+
+```sh
+nix build .#installer
+cp result/iso/nixconfig-installer-*.iso /run/media/$USER/Ventoy/
+```
+
+boot it and run `host-install`. it asks for a host and a disk, wipes the disk, and
+installs from the copy of this flake on the ISO. encrypted hosts ask for a LUKS
+passphrase while partitioning.
+
+from a machine that already runs nixos, this does the same thing:
+
 ```sh
 sudo disko-install --flake .#<host> --disk main /dev/<device>
 ```
@@ -59,6 +72,8 @@ sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto \
   --tpm2-with-pin=yes \
   /dev/disk/by-partlabel/disk-main-root
 ```
+
+on a headless machine (`obelisk`), use `--tpm2-with-pin=no` so it boots unattended.
 
 ## general ideas
 

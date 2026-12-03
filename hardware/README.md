@@ -23,6 +23,9 @@ any moment in time. here's a list:
 - `temple`
   - AMD BC250
   - i play games on it
+- [`obelisk`](../modules/hosts/obelisk) (formerly `rectangle`)
+  - custom build: AM4 platform, ryzen 5800X, rx6700xt
+  - headless server
 - [`stela`](../modules/hosts/stela) (formerly `ethernet-port`)
   - Thinkpad P14 Gen 6 AMD
 
