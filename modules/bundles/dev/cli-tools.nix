@@ -17,6 +17,7 @@
         aria2.enable = true;
         gh.enable = true;
         nix-index.enable = true;
+        claude-code.enable = true;
       };
     };
 }
