@@ -19,6 +19,17 @@
           default = "8G";
           description = "Size of the swapfile.";
         };
+        extraSubvolumes = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
+          default = { };
+          description = ''
+            Extra btrfs subvolumes, in disko's subvolume format. A part can add
+            its own from its nixos half with `parts.disk.extraSubvolumes`.
+
+            disko only creates these when formatting. On a machine that is
+            already installed, create the subvolume by hand before switching.
+          '';
+        };
       };
     };
 
@@ -60,7 +71,8 @@
             mountpoint = "/swap";
             swap.swapfile.size = disk.swapSize;
           };
-        };
+        }
+        // disk.extraSubvolumes;
       };
 
       # if using LUKS

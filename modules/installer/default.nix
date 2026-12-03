@@ -10,11 +10,13 @@ let
 
   # revision the source came from
   ref =
-    inputs.self.rev or (if inputs.self ? dirtyRev then
-      # `git checkout` doesn't work with the suffix
-      lib.removeSuffix "-dirty" inputs.self.dirtyRev
-    else
-      "main");
+    inputs.self.rev or (
+      if inputs.self ? dirtyRev then
+        # `git checkout` doesn't work with the suffix
+        lib.removeSuffix "-dirty" inputs.self.dirtyRev
+      else
+        "main"
+    );
 
   hostNames = lib.attrNames config.hosts;
 

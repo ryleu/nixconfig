@@ -10,6 +10,7 @@ let
 
   # machines & host keys
   stela = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOc5p4P2Uq8vDDxQL7ssgoPFArI+c2B8ZQdXJTh+priX root@stela";
+  obelisk = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAJ4cFbIQQBTB4NuYWUJrfLJAgtWtLcNF98IjBqMyZJo root@obelisk";
 
   # only decrypt all keys on stela
   trusted = [ stela ];
@@ -17,7 +18,7 @@ in
 {
   "secrets/ryleu-attic-token.age".publicKeys = ryleu ++ trusted;
   "secrets/ryleu-cosign-key.age".publicKeys = ryleu ++ trusted;
-  "secrets/ryleu-github-key.age".publicKeys = ryleu ++ trusted;
+  "secrets/ryleu-github-key.age".publicKeys = ryleu ++ trusted ++ [ obelisk ];
   "secrets/ryleu-id_ed25519-key.age".publicKeys = ryleu ++ trusted;
   "secrets/ryleu-monument-key.age".publicKeys = ryleu ++ trusted;
   "secrets/ryleu-proxy-key.age".publicKeys = ryleu ++ trusted;
@@ -26,5 +27,6 @@ in
   "secrets/ryleu-syncthing-cert-stela.age".publicKeys = ryleu ++ trusted;
   "secrets/ryleu-syncthing-key-stela.age".publicKeys = ryleu ++ trusted;
   "secrets/ryleu-syncthing-password.age".publicKeys = ryleu ++ trusted;
+  "secrets/obelisk-amp-env.age".publicKeys = ryleu ++ trusted ++ [ obelisk ];
   "secrets/wyleu-id_ed25519-key.age".publicKeys = wyleu ++ trusted;
 }

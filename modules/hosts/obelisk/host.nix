@@ -13,8 +13,19 @@
         wifi = "none";
       };
       disk.encrypted = true;
+
+      amp = {
+        lanPorts = [
+          {
+            from = 25565;
+            to = 25600;
+          }
+        ];
+      };
     };
 
-    users.ryleu.parts = { };
+    users.ryleu.parts = {
+      ryleu-github-key = { };
+    };
   };
 }

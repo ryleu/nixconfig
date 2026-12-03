@@ -1,4 +1,25 @@
 {
+  # the github key is its own part so a machine can have it without the rest
+  requires.ryleu-keys = [ "ryleu-github-key" ];
+
+  flake.modules.homeManager.ryleu-github-key = {
+    programs.ssh.settings."github.com" = {
+      HostName = "github.com";
+      User = "git";
+      IdentityFile = "~/.ssh/github";
+      IdentitiesOnly = true;
+    };
+  };
+
+  flake.modules.nixos.ryleu-github-key = {
+    age.secrets.github-key-ryleu = {
+      file = ../../../secrets/ryleu-github-key.age;
+      path = "/home/ryleu/.ssh/github";
+      mode = "600";
+      owner = "ryleu";
+      group = "users";
+    };
+  };
   flake.modules.homeManager.ryleu-keys =
     _:
 
@@ -6,13 +27,6 @@
       # user-specific ssh config
       programs.ssh = {
         settings = {
-          "github.com" = {
-            HostName = "github.com";
-            User = "git";
-            IdentityFile = "~/.ssh/github";
-            IdentitiesOnly = true;
-          };
-
           "ripi" = {
             HostName = "ripi";
             User = "ryleu";
@@ -98,14 +112,6 @@
           owner = "ryleu";
           group = "users";
         };
-        github-key-ryleu = {
-          file = secrets + "/ryleu-github-key.age";
-          path = "/home/ryleu/.ssh/github";
-          mode = "600";
-          owner = "ryleu";
-          group = "users";
-        };
-
         cosign-key-ryleu = {
           file = secrets + "/ryleu-cosign-key.age";
           path = "/home/ryleu/.cosign/cosign.key";
