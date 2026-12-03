@@ -1,4 +1,4 @@
-# hardware-specific config for obelisk: AM4, ryzen 5800X, rx6700xt
+# hardware-specific config for obelisk: AM4, ryzen 5800X, rx7600xt
 { inputs, ... }:
 {
   hosts.obelisk.modules = [
