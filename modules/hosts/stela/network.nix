@@ -11,6 +11,9 @@
             DHCP = "yes";
             IPv6AcceptRA = true;
           };
+          # prefer ethernet over wifi
+          dhcpV4Config.RouteMetric = 100;
+          ipv6AcceptRAConfig.RouteMetric = 100;
           linkConfig.RequiredForOnline = "no";
         };
         # built in wifi 7 chip
@@ -20,6 +23,8 @@
             DHCP = "yes";
             IPv6AcceptRA = true;
           };
+          dhcpV4Config.RouteMetric = 600;
+          ipv6AcceptRAConfig.RouteMetric = 600;
           linkConfig.RequiredForOnline = "no";
         };
       };
