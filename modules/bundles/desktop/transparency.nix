@@ -37,6 +37,8 @@
       settings = {
         "zen.widget.linux.transparency" = true;
         "zen.view.grey-out-inactive-windows" = false;
+        # otherwise websites with no CSS background will be transparent
+        "browser.tabs.allow_transparent_browser" = false;
       };
     in
     {
