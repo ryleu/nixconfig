@@ -3,7 +3,6 @@
     { config, pkgs, ... }:
     let
       wpctl = "${pkgs.wireplumber}/bin/wpctl";
-      brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
       swaync-client = "${pkgs.swaynotificationcenter}/bin/swaync-client";
 
     in
@@ -81,9 +80,9 @@
               # device = "acpi_video1";
               format = " 󰃠 {percent}%";
 
-              # reverse scrolling because of natural scrolling hyprland
-              on-scroll-down = "${brightnessctl} set 5%+";
-              on-scroll-up = "${brightnessctl} set 5%-";
+              # touchpad uses natural scrolling in hyprland, the mouse doesn't
+              scroll-step = 5;
+              reverse-scrolling = true;
 
               smooth-scrolling-threshold = 1;
               tooltip = false;
@@ -110,9 +109,8 @@
 
               on-click = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle";
 
-              # reverse scrolling because of natural scrolling hyprland
-              on-scroll-down = "${wpctl} set-volume -l 1 @DEFAULT_AUDIO_SINK@ 1%+";
-              on-scroll-up = "${wpctl} set-volume -l 1 @DEFAULT_AUDIO_SINK@ 1%-";
+              # touchpad uses natural scrolling in hyprland, the mouse doesn't
+              reverse-scrolling = true;
 
               tooltip = false;
               tooltip-format = "{desc} - {volume}%";

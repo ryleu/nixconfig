@@ -174,21 +174,20 @@ hl.bind("SUPER + L", hl.dsp.focus({ direction = "right" }))
 -- https://wiki.hypr.land/Configuring/Advanced-and-Cool/Gestures/
 
 hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "-1" }))
-hl.gesture({
-    fingers = 3,
-    direction = "right",
-    action = function()
-        hl.dispatch(hl.dsp.focus({ workspace = "-1" }))
-    end,
-})
-
 hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "+1" }))
+
+hl.config({
+    gestures = {
+        workspace_swipe_use_r = true,
+        -- commit on short swipes / quick flicks instead of snapping back
+        workspace_swipe_cancel_ratio = 0.15,
+        workspace_swipe_min_speed_to_force = 5,
+    },
+})
 hl.gesture({
     fingers = 3,
-    direction = "left",
-    action = function()
-        hl.dispatch(hl.dsp.focus({ workspace = "+1" }))
-    end,
+    direction = "horizontal",
+    action = "workspace",
 })
 
 -- cool gestures to full screen / special workspace
