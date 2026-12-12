@@ -9,6 +9,7 @@
         # cli
         google-cloud-sdk # provides gcloud cli
         glab
+        acli
         liteparse
         nodejs_latest
         biome # nodejs toolchain
