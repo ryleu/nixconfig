@@ -8,6 +8,7 @@
 
         # cli
         google-cloud-sdk # provides gcloud cli
+        awscli2
         glab
         acli
         liteparse
