@@ -1,5 +1,5 @@
-# the box tells the dns updaters which lan address it has, and whether the
-# lan's own resolver will hand that address back for the box's name
+# the runner tells the dns updaters which lan address it has, and whether the
+# lan's own resolver will hand that address back for the runner's name
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in
 {
@@ -24,7 +24,7 @@
           coreutils
         ];
         text = ''
-          box=${lib.escapeShellArg cfg.box}
+          runner=${lib.escapeShellArg cfg.runner}
           domain=${lib.escapeShellArg cfg.domain}
           updaters=(${lib.escapeShellArgs cfg.updaters})
 
@@ -37,7 +37,7 @@
             exit 0
           fi
 
-          # ask the resolver the lan's dhcp handed out for the box's own name.
+          # ask the resolver the lan's dhcp handed out for the runner's own name.
           #   ok       it answers with this address
           #   stale    it answers with another private address (dns is behind)
           #   blocked  it answers with nothing or something public, which is
@@ -46,14 +46,14 @@
           rebind=unknown
           resolvers=$(networkctl status "$dev" --json=short 2>/dev/null \
             | jq -r '.DNS[]? | select(.ConfigSource == "DHCPv4") | .AddressString' || true)
-          # whether the lan's dhcp hands out this box as the dns server
+          # whether the lan's dhcp hands out this runner as the dns server
           handed=false
           for resolver in $resolvers; do
             [ "$resolver" != "$address" ] || handed=true
           done
 
           for resolver in $resolvers; do
-            answer=$(dig +short +time=2 +tries=1 A "probe.$box.$domain" "@$resolver" 2>/dev/null | tail -n1 || true)
+            answer=$(dig +short +time=2 +tries=1 A "probe.$runner.$domain" "@$resolver" 2>/dev/null | tail -n1 || true)
             case "$answer" in
               "$address") rebind=ok ;;
               10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) rebind=stale ;;
@@ -71,34 +71,34 @@
             fi
           done
 
-          echo "$box is $address, rebind check: $rebind"
+          echo "$runner is $address, rebind check: $rebind"
 
           # for the kudzu.local page. written whole, then moved into place
           status=${lib.escapeShellArg cfg.statusFile}
-          jq -nc --arg box "$box" --arg address "$address" --arg rebind "$rebind" \
+          jq -nc --arg runner "$runner" --arg address "$address" --arg rebind "$rebind" \
             --argjson reported "$sent" --argjson checked "$(date +%s)" --argjson handed "$handed" \
-            '{box: $box, address: $address, rebind: $rebind, dns: $handed, reported: ($reported == 1), checked: $checked}' \
+            '{runner: $runner, address: $address, rebind: $rebind, dns: $handed, reported: ($reported == 1), checked: $checked}' \
             > "$status.new"
           chmod 644 "$status.new"
           mv "$status.new" "$status"
-          # not a failure: the box keeps routing without an updater, and a
+          # not a failure: the runner keeps routing without an updater, and a
           # failed unit here would fail a deploy. the updaters' /v1/status
-          # shows when each box last got through
+          # shows when each runner last got through
           [ "$sent" = 1 ] || echo "warning: no updater took the report" >&2
         '';
       };
     in
     {
       options.services.kudzu.reporter = {
-        enable = lib.mkEnableOption "reporting the box's lan address";
-        box = lib.mkOption {
+        enable = lib.mkEnableOption "reporting the runner's lan address";
+        runner = lib.mkOption {
           type = lib.types.str;
           default = config.networking.hostName;
-          description = "This box's name, as it appears in its hostnames.";
+          description = "This runner's name, as it appears in its hostnames.";
         };
         domain = lib.mkOption {
           type = lib.types.str;
-          description = "Domain the box's hostnames are under.";
+          description = "Domain the runner's hostnames are under.";
         };
         updaters = lib.mkOption {
           type = lib.types.listOf lib.types.str;
@@ -119,7 +119,7 @@
 
       config = lib.mkIf cfg.enable {
         systemd.services.kudzu-report = {
-          description = "Report this box's lan address";
+          description = "Report this runner's lan address";
           after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
           serviceConfig = {

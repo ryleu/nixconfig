@@ -14,7 +14,7 @@
       };
       disk.encrypted = true;
 
-      # kudzu boxes route here, to the homepage and the sites in `expose`
+      # kudzu runners route here, to the homepage and the sites in `expose`
       kudzu-upstream = {
         address = "100.86.13.121";
         expose = [ "amp" ];

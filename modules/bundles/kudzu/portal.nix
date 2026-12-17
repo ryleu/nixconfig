@@ -1,9 +1,9 @@
-# http://kudzu.local: the same name on every lan with a box. lists what the
-# box serves and says whether its links work on this network. plain http and
+# http://kudzu.local: the same name on every lan with a runner. lists what the
+# runner serves and says whether its links work on this network. plain http and
 # easy to spoof on a lan, so it is a signpost only: it never asks for a login
 #
 # browsers and phones that insist on https get the same page with a
-# certificate the box signs for itself. nobody can hold a trusted one for a
+# certificate the runner signs for itself. nobody can hold a trusted one for a
 # .local name, so that is a warning to click through, which beats a dead
 # connection. the key is worth nothing to a thief: no device trusts it
 #
@@ -57,7 +57,7 @@
             fi
             sleep 2
           done
-          echo "$name is no longer published, is another box using it?"
+          echo "$name is no longer published, is another runner using it?"
         '';
       };
 
@@ -95,7 +95,7 @@
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>kudzu: ${escape cfg.box}</title>
+        <title>kudzu: ${escape cfg.runner}</title>
         <style>
           :root { color-scheme: light dark; --dim: #666; --line: #ccc; --ok: #2a7d3f; --bad: #b3261e; }
           @media (prefers-color-scheme: dark) { :root { --dim: #aaa; --line: #444; --ok: #7bd88f; --bad: #ff8a80; } }
@@ -111,7 +111,7 @@
         </head>
         <body>
         <h1>kudzu</h1>
-        <p class="dim">This network's box is <strong>${escape cfg.box}</strong>.</p>
+        <p class="dim">This network's runner is <strong>${escape cfg.runner}</strong>.</p>
 
         <p id="status" class="dim">Checking this network&hellip;</p>
         <p id="setup" class="dim" hidden></p>
@@ -119,7 +119,7 @@
         <h2>Services</h2>
         ${
           if cfg.sites == [ ] then
-            ''<p class="dim">Nothing is shared through this box yet.</p>''
+            ''<p class="dim">Nothing is shared through this runner yet.</p>''
           else
             ''
               <ul>
@@ -141,14 +141,14 @@
           const domain = ${builtins.toJSON cfg.domain};
           const links = {
             ok: ["ok", "The links below work on this network."],
-            stale: ["dim", "This box's address just changed. The links below should work again within a few minutes."],
+            stale: ["dim", "This runner's address just changed. The links below should work again within a few minutes."],
             blocked: ["bad", "This network's DNS is blocking the links below."],
-            unknown: ["dim", "This box could not check whether the links below work on this network."],
+            unknown: ["dim", "This runner could not check whether the links below work on this network."],
           };
 
-          // whether the device showing this page asks the box for names: only
-          // the box answers the check name with itself
-          async function usesBox() {
+          // whether the device showing this page asks the runner for names: only
+          // the runner answers the check name with itself
+          async function usesRunner() {
             if (!check) return false;
             try {
               const response = await fetch(check, { cache: "no-store", signal: AbortSignal.timeout(4000) });
@@ -159,38 +159,38 @@
           }
 
           async function show() {
-            const box = document.getElementById("status");
+            const runner = document.getElementById("status");
             const setup = document.getElementById("setup");
             const status = await fetch("/status.json", { cache: "no-store" })
               .then((response) => response.json())
               .catch(() => null);
 
-            if (await usesBox()) {
+            if (await usesRunner()) {
               for (const link of document.querySelectorAll("a[data-short]")) {
                 link.href = link.dataset.short;
                 link.parentElement.querySelector("span").textContent = link.dataset.short;
               }
-              box.className = "ok";
-              box.textContent = "This device uses this box for DNS, so the short names below work.";
+              runner.className = "ok";
+              runner.textContent = "This device uses this runner for DNS, so the short names below work.";
               return;
             }
 
             if (!status) {
-              box.textContent = "This box has not checked this network yet.";
+              runner.textContent = "This runner has not checked this network yet.";
               return;
             }
             const [kind, text] = links[status.rebind] || links.unknown;
-            box.className = kind;
-            box.textContent = text;
+            runner.className = kind;
+            runner.textContent = text;
 
             if (!check) return;
             setup.hidden = false;
             setup.textContent = status.dns
-              ? "This network hands out this box as its DNS server, but this device is not using it. "
+              ? "This network hands out this runner as its DNS server, but this device is not using it. "
                 + "Private DNS, a VPN or iCloud Private Relay on the device will do that."
               : "For short names like amp." + domain + ", set the DNS server to " + status.address
                 + ": on the router for every device here, or on this device alone. "
-                + "Give the box a fixed address on the router first.";
+                + "Give the runner a fixed address on the router first.";
           }
           show();
         </script>
@@ -209,14 +209,14 @@
             that it is the same on every lan.
           '';
         };
-        box = lib.mkOption {
+        runner = lib.mkOption {
           type = lib.types.str;
           default = config.networking.hostName;
-          description = "This box's name, shown on the page.";
+          description = "This runner's name, shown on the page.";
         };
         domain = lib.mkOption {
           type = lib.types.str;
-          description = "Domain the box's hostnames are under, named in the page's advice.";
+          description = "Domain the runner's hostnames are under, named in the page's advice.";
         };
         sites = lib.mkOption {
           default = [ ];
@@ -229,7 +229,7 @@
                 shortUrl = lib.mkOption {
                   type = lib.types.nullOr lib.types.str;
                   default = null;
-                  description = "Where the same thing is on a device that uses the box for dns.";
+                  description = "Where the same thing is on a device that uses the runner for dns.";
                 };
                 description = lib.mkOption {
                   type = lib.types.str;
@@ -249,7 +249,7 @@
           default = null;
           example = "https://kudzu-check.holymike.com/";
           description = ''
-            Something only a device that uses the box for dns can load. The
+            Something only a device that uses the runner for dns can load. The
             page offers the short names when it can, and says how to set dns
             up when it cannot. Unset, the page leaves short names out.
           '';
@@ -258,7 +258,7 @@
           type = lib.types.port;
           default = 8443;
           description = ''
-            Local port the page answers https on, with the box's own
+            Local port the page answers https on, with the runner's own
             certificate. The hostname router sends <name>.local here.
           '';
         };

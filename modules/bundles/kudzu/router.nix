@@ -1,5 +1,5 @@
-# the box's hostname router. reads the name a tls client asks for and pipes
-# the connection, still encrypted, to wherever that name is served. the box
+# the runner's hostname router. reads the name a tls client asks for and pipes
+# the connection, still encrypted, to wherever that name is served. the runner
 # holds no certificates
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in

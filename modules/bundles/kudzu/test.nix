@@ -1,4 +1,4 @@
-# a client, a box and a server in vms, on one network:
+# a client, a runner and a server in vms, on one network:
 #
 #   nix build .#checks.x86_64-linux.kudzu -L
 #
@@ -31,7 +31,7 @@ in
                   enable = true;
                   name = "server";
                   domain = "kudzu.test";
-                  boxes = [ "box" ];
+                  runners = [ "runner" ];
                   tls = "issuer internal";
                   shortNames = true;
                   root = "localhost:8000";
@@ -46,20 +46,20 @@ in
                 updater = {
                   enable = true;
                   domain = "kudzu.test";
-                  boxes = [ "box" ];
+                  runners = [ "runner" ];
                   interface = "eth1";
                   environmentFile = pkgs.writeText "token" "CLOUDFLARE_API_TOKEN=not-a-real-token";
                   apiBase = "http://127.0.0.1:9000";
-                  # only the box's address is a tailnet machine called box
+                  # only the runner's address is a tailnet machine called runner
                   tailscale = pkgs.writeShellScriptBin "tailscale" ''
-                    [ "$3" = ${nodes.box.networking.primaryIPAddress} ] || exit 1
-                    echo '{"Node": {"Name": "box.example.ts.net."}}'
+                    [ "$3" = ${nodes.runner.networking.primaryIPAddress} ] || exit 1
+                    echo '{"Node": {"Name": "runner.example.ts.net."}}'
                   '';
                 };
               };
 
-              # the lan's own resolver, which the box passes other names to.
-              # the box's default route points here
+              # the lan's own resolver, which the runner passes other names to.
+              # the runner's default route points here
               services.dnsmasq = {
                 enable = true;
                 resolveLocalQueries = false;
@@ -82,7 +82,7 @@ in
               };
             };
 
-          box =
+          runner =
             { nodes, pkgs, ... }:
             let
               server = nodes.server.networking.primaryIPAddress;
@@ -107,9 +107,9 @@ in
                 router = {
                   enable = true;
                   routes = {
-                    "app.box.kudzu.test" = "${server}:443";
-                    "pathed.box.kudzu.test" = "${server}:443";
-                    "server.box.kudzu.test" = "${server}:443";
+                    "app.runner.kudzu.test" = "${server}:443";
+                    "pathed.runner.kudzu.test" = "${server}:443";
+                    "server.runner.kudzu.test" = "${server}:443";
                     "kudzu.local" = "127.0.0.1:8443";
                     "app.kudzu.test" = "${server}:443";
                     "kudzu-check.kudzu.test" = "${server}:443";
@@ -136,7 +136,7 @@ in
                   sites = [
                     {
                       name = "app";
-                      url = "https://app.box.kudzu.test/";
+                      url = "https://app.runner.kudzu.test/";
                       shortUrl = "https://app.kudzu.test/";
                       description = "An <app> for testing";
                     }
@@ -153,8 +153,8 @@ in
                 enable = true;
                 nssmdns4 = true;
               };
-              # a device that was told to use the box for dns
-              networking.nameservers = [ nodes.box.networking.primaryIPAddress ];
+              # a device that was told to use the runner for dns
+              networking.nameservers = [ nodes.runner.networking.primaryIPAddress ];
               environment.systemPackages = [ pkgs.dig ];
             };
         };
@@ -162,106 +162,106 @@ in
         testScript =
           { nodes, ... }:
           let
-            box = nodes.box.networking.primaryIPAddress;
-            # every name resolves to the box, as the wildcard record would
+            runner = nodes.runner.networking.primaryIPAddress;
+            # every name resolves to the runner, as the wildcard record would
             curl =
               name:
-              "curl -sS -k --max-time 10 --resolve ${name}.box.kudzu.test:443:${box} --resolve ${name}.box.kudzu.test:80:${box}";
+              "curl -sS -k --max-time 10 --resolve ${name}.runner.kudzu.test:443:${runner} --resolve ${name}.runner.kudzu.test:80:${runner}";
           in
           ''
             start_all()
             server.wait_for_unit("caddy.service")
             server.wait_for_unit("kudzu-updater.service")
             server.wait_for_open_port(443)
-            box.wait_for_unit("nginx.service")
-            box.wait_for_open_port(443)
+            runner.wait_for_unit("nginx.service")
+            runner.wait_for_open_port(443)
             client.wait_for_unit("multi-user.target")
 
-            with subtest("a site is reached through the box by hostname"):
-                out = client.wait_until_succeeds("${curl "app"} https://app.box.kudzu.test/x")
+            with subtest("a site is reached through the runner by hostname"):
+                out = client.wait_until_succeeds("${curl "app"} https://app.runner.kudzu.test/x")
                 assert "hello from app at /x" in out, out
 
             with subtest("the server's own name answers with its front page"):
-                out = client.succeed("${curl "server"} https://server.box.kudzu.test/front")
+                out = client.succeed("${curl "server"} https://server.runner.kudzu.test/front")
                 assert "hello from app at /front" in out, out
 
             with subtest("a site that needs its path is sent there"):
-                out = client.succeed("${curl "pathed"} -o /dev/null -w '%{http_code} %{redirect_url}' https://pathed.box.kudzu.test/")
-                assert out == "302 https://pathed.box.kudzu.test/_/pathed/", out
+                out = client.succeed("${curl "pathed"} -o /dev/null -w '%{http_code} %{redirect_url}' https://pathed.runner.kudzu.test/")
+                assert out == "302 https://pathed.runner.kudzu.test/_/pathed/", out
 
-            with subtest("the box does not hold the certificate"):
+            with subtest("the runner does not hold the certificate"):
                 # caddy's internal ca signed what the client sees
-                out = client.succeed("${curl "app"} -v https://app.box.kudzu.test/ 2>&1")
+                out = client.succeed("${curl "app"} -v https://app.runner.kudzu.test/ 2>&1")
                 assert "Caddy Local Authority" in out, out
-                # the only key on the box is the one it signs kudzu.local with
-                box.fail("find / -xdev \\( -name '*.key' -o -name '*.pem' \\) -path '*kudzu*' -not -path '/var/lib/kudzu-portal/*' | grep .")
+                # the only key on the runner is the one it signs kudzu.local with
+                runner.fail("find / -xdev \\( -name '*.key' -o -name '*.pem' \\) -path '*kudzu*' -not -path '/var/lib/kudzu-portal/*' | grep .")
 
             with subtest("a name that is not routed is dropped"):
-                client.fail("${curl "nope"} https://nope.box.kudzu.test/")
+                client.fail("${curl "nope"} https://nope.runner.kudzu.test/")
 
             with subtest("plain http redirects to https"):
-                out = client.succeed("${curl "app"} -o /dev/null -w '%{http_code} %{redirect_url}' http://app.box.kudzu.test/y")
-                assert out == "301 https://app.box.kudzu.test/y", out
+                out = client.succeed("${curl "app"} -o /dev/null -w '%{http_code} %{redirect_url}' http://app.runner.kudzu.test/y")
+                assert out == "301 https://app.runner.kudzu.test/y", out
 
-            with subtest("the box's report sets its dns record"):
-                box.succeed("systemctl start kudzu-report.service")
-                out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records?name=*.box.kudzu.test'")
-                assert '"content": "${box}"' in out, out
+            with subtest("the runner's report sets its dns record"):
+                runner.succeed("systemctl start kudzu-report.service")
+                out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records?name=*.runner.kudzu.test'")
+                assert '"content": "${runner}"' in out, out
                 assert '"proxied": false' in out, out
                 out = server.succeed("curl -sS http://127.0.0.1:8377/v1/status")
-                assert '"address": "${box}"' in out, out
+                assert '"address": "${runner}"' in out, out
 
             with subtest("a second report changes nothing"):
-                box.succeed("systemctl start kudzu-report.service")
+                runner.succeed("systemctl start kudzu-report.service")
                 out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records'")
                 assert out.count('"id"') == 1, out
 
-            with subtest("kudzu.local lists the box's services"):
-                box.wait_for_unit("kudzu-publish.service")
+            with subtest("kudzu.local lists the runner's services"):
+                runner.wait_for_unit("kudzu-publish.service")
                 out = client.wait_until_succeeds("curl -sS --max-time 10 http://kudzu.local/")
-                assert 'href="https://app.box.kudzu.test/"' in out, out
+                assert 'href="https://app.runner.kudzu.test/"' in out, out
                 assert "An &lt;app&gt; for testing" in out, out
-                assert "<strong>box</strong>" in out, out
+                assert "<strong>runner</strong>" in out, out
 
-            with subtest("kudzu.local says what the box last found"):
+            with subtest("kudzu.local says what the runner last found"):
                 out = client.succeed("curl -sS --max-time 10 http://kudzu.local/status.json")
-                assert '"address":"${box}"' in out, out
+                assert '"address":"${runner}"' in out, out
                 assert '"reported":true' in out, out
                 assert '"rebind":"unknown"' in out, out
 
-            with subtest("https://kudzu.local answers with the box's own certificate"):
+            with subtest("https://kudzu.local answers with the runner's own certificate"):
                 client.fail("curl -sS --max-time 10 https://kudzu.local/")
                 out = client.succeed("curl -sS -k -v --max-time 10 https://kudzu.local/ 2>&1")
-                assert "<strong>box</strong>" in out, out
+                assert "<strong>runner</strong>" in out, out
                 assert "subject: CN=kudzu.local" in out, out
                 assert "issuer: CN=kudzu.local" in out, out
-                box.succeed("openssl x509 -in /var/lib/kudzu-portal/cert.pem -noout -checkhost kudzu.local | grep 'does match'")
+                runner.succeed("openssl x509 -in /var/lib/kudzu-portal/cert.pem -noout -checkhost kudzu.local | grep 'does match'")
 
             with subtest("the certificate is kept across restarts"):
-                before = box.succeed("sha256sum /var/lib/kudzu-portal/cert.pem")
-                box.succeed("systemctl restart kudzu-portal-certificate.service nginx.service")
-                box.wait_for_open_port(80)
-                box.wait_for_open_port(443)
-                assert before == box.succeed("sha256sum /var/lib/kudzu-portal/cert.pem")
+                before = runner.succeed("sha256sum /var/lib/kudzu-portal/cert.pem")
+                runner.succeed("systemctl restart kudzu-portal-certificate.service nginx.service")
+                runner.wait_for_open_port(80)
+                runner.wait_for_open_port(443)
+                assert before == runner.succeed("sha256sum /var/lib/kudzu-portal/cert.pem")
 
             with subtest("any other name on port 80 still redirects"):
-                out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://${box}/")
+                out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://${runner}/")
                 assert out == "301", out
 
-            with subtest("the box answers the short names with itself"):
-                box.wait_for_unit("dnsmasq.service")
-                out = client.wait_until_succeeds("dig +short +time=2 +tries=1 A app.kudzu.test @${box} | grep .")
-                assert out.strip() == "${box}", out
+            with subtest("the runner answers the short names with itself"):
+                runner.wait_for_unit("dnsmasq.service")
+                out = client.wait_until_succeeds("dig +short +time=2 +tries=1 A app.kudzu.test @${runner} | grep .")
+                assert out.strip() == "${runner}", out
 
-            with subtest("the box passes other names to the lan's resolver"):
-                out = client.succeed("dig +short +time=2 +tries=1 A printer.lan @${box}")
+            with subtest("the runner passes other names to the lan's resolver"):
+                out = client.succeed("dig +short +time=2 +tries=1 A printer.lan @${runner}")
                 assert out.strip() == "10.9.8.7", out
 
-            with subtest("the box tells firefox to use the network's dns"):
-                out = client.succeed("dig +time=2 +tries=1 A use-application-dns.net @${box}")
+            with subtest("the runner tells firefox to use the network's dns"):
+                out = client.succeed("dig +time=2 +tries=1 A use-application-dns.net @${runner}")
                 assert "status: NXDOMAIN" in out, out
 
-            with subtest("a device that uses the box for dns reaches a site by its short name"):
+            with subtest("a device that uses the runner for dns reaches a site by its short name"):
                 out = client.succeed("curl -sS -k --max-time 10 https://app.kudzu.test/short")
                 assert "hello from app at /short" in out, out
 
@@ -277,12 +277,12 @@ in
                 out = client.succeed("curl -sS --max-time 10 http://kudzu.local/status.json")
                 assert '"dns":false' in out, out
 
-            with subtest("a machine that is not a box cannot report"):
+            with subtest("a machine that is not a runner cannot report"):
                 out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"192.168.1.9\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
                 assert out == "403", out
 
             with subtest("a public address is refused"):
-                out = box.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"8.8.8.8\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
+                out = runner.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"8.8.8.8\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
                 assert out == "400", out
           '';
       };

@@ -1,5 +1,5 @@
-# the dns updater. takes lan addresses from boxes over the tailnet and keeps
-# each box's wildcard record in cloudflare on it. holds no state, so it can
+# the dns updater. takes lan addresses from runners over the tailnet and keeps
+# each runner's wildcard record in cloudflare on it. holds no state, so it can
 # run on more than one server
 #
 # a plain nixos module with its own options. kudzu-upstream fills them in
@@ -19,9 +19,9 @@
         enable = lib.mkEnableOption "the kudzu dns updater";
         domain = lib.mkOption {
           type = lib.types.str;
-          description = "The cloudflare zone box hostnames are under.";
+          description = "The cloudflare zone runner hostnames are under.";
         };
-        boxes = lib.mkOption {
+        runners = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           description = "Tailnet machine names allowed to report. Each owns *.<name>.<domain>.";
         };
@@ -48,7 +48,7 @@
           type = lib.types.package;
           default = config.services.tailscale.package;
           defaultText = lib.literalExpression "config.services.tailscale.package";
-          description = "Provides `tailscale whois`, which says which box is reporting.";
+          description = "Provides `tailscale whois`, which says which runner is reporting.";
         };
       };
 
@@ -62,7 +62,7 @@
           environment = {
             KUDZU_API_BASE = cfg.apiBase;
             KUDZU_DOMAIN = cfg.domain;
-            KUDZU_BOXES = lib.concatStringsSep " " cfg.boxes;
+            KUDZU_RUNNERS = lib.concatStringsSep " " cfg.runners;
             KUDZU_PORT = toString cfg.port;
           };
           serviceConfig = {

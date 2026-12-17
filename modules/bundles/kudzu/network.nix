@@ -19,10 +19,10 @@
       wait-online.anyInterface = true;
     };
 
-    # `tailscale up` is still by hand for now
+    # joined on first boot by kudzu-join
     services.tailscale.enable = true;
 
-    # announce <hostname>.local so the box can be found on a LAN before it
+    # announce <hostname>.local so the runner can be found on a LAN before it
     # has joined the tailnet
     services.avahi = {
       enable = true;

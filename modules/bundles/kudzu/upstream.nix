@@ -1,16 +1,16 @@
-# a server that kudzu boxes route to. plug it in beside caddy:
+# a server that kudzu runners route to. plug it in beside caddy:
 #
 #   parts.kudzu-upstream = {
 #     address = "100.x.y.z";      # this machine on the tailnet
-#     expose = [ "amp" ];         # caddy sites to serve through boxes
+#     expose = [ "amp" ];         # caddy sites to serve through runners
 #     exposeRoot = true;          # and the homepage
 #   };
 #
-# every box then routes <site>.<box>.<domain> here, and this machine keeps
-# the boxes' dns records current
+# every runner then routes <site>.<runner>.<domain> here, and this machine keeps
+# the runners' dns records current
 { config, lib, ... }:
 let
-  boxes = lib.attrNames (lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts);
+  runners = lib.attrNames (lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts);
 in
 {
   requires.kudzu-upstream = [
@@ -26,31 +26,31 @@ in
         address = lib.mkOption {
           type = lib.types.str;
           example = "100.86.13.121";
-          description = "This machine's tailnet address. Boxes route to it by address, not by name.";
+          description = "This machine's tailnet address. Runners route to it by address, not by name.";
         };
         domain = lib.mkOption {
           type = lib.types.str;
           default = "holymike.com";
-          description = "Domain the box hostnames are under.";
+          description = "Domain the runner hostnames are under.";
         };
         expose = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
           description = ''
-            Names of caddy sites to serve through boxes. Anyone on a box's lan
+            Names of caddy sites to serve through runners. Anyone on a runner's lan
             can reach these, so each needs its own login.
           '';
         };
         exposeRoot = lib.mkOption {
           type = lib.types.bool;
           default = false;
-          description = "Serve caddy's root (the homepage) at <host>.<box>.<domain>.";
+          description = "Serve caddy's root (the homepage) at <host>.<runner>.<domain>.";
         };
         shortNames = lib.mkOption {
           type = lib.types.bool;
           default = true;
           description = ''
-            Also serve <site>.<domain>, for networks that use a box as their
+            Also serve <site>.<domain>, for networks that use a runner as their
             dns server. Each name gets its own certificate, so it shows up in
             public certificate logs.
           '';
@@ -114,7 +114,7 @@ in
       services.kudzu = {
         serve = {
           enable = true;
-          inherit boxes;
+          inherit runners;
           inherit (cfg) domain;
           root = if cfg.exposeRoot then config.parts.caddy.root else null;
           inherit (cfg) shortNames;
@@ -153,7 +153,7 @@ in
         };
         updater = {
           enable = true;
-          inherit boxes;
+          inherit runners;
           inherit (cfg) domain;
           port = cfg.updaterPort;
           environmentFile = token;

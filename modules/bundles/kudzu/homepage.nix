@@ -1,9 +1,9 @@
-# when a server with a homepage serves kudzu boxes, the homepage answers at
-# <host>.<box>.<domain> too and lists each exposed site once per box. its
-# usual links are tailnet names, which someone on a box's lan cannot open
+# when a server with a homepage serves kudzu runners, the homepage answers at
+# <host>.<runner>.<domain> too and lists each exposed site once per runner. its
+# usual links are tailnet names, which someone on a runner's lan cannot open
 { config, lib, ... }:
 let
-  boxes = lib.attrNames (lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts);
+  runners = lib.attrNames (lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts);
 in
 {
   flake.modules.nixos.homepage =
@@ -16,23 +16,23 @@ in
     lib.mkIf (upstream != null) {
       parts.homepage.services = lib.listToAttrs (
         lib.concatMap (
-          box:
+          runner:
           map (
             name:
-            lib.nameValuePair "${name} (${box})" {
-              href = "https://${name}.${box}.${upstream.domain}/";
+            lib.nameValuePair "${name} (${runner})" {
+              href = "https://${name}.${runner}.${upstream.domain}/";
               inherit (sites.${name}) description icon;
-              group = "Through ${box}";
+              group = "Through ${runner}";
             }
           ) upstream.expose
-        ) boxes
+        ) runners
         ++ lib.optionals upstream.shortNames (
           map (
             name:
             lib.nameValuePair "${name} (kudzu)" {
               href = "https://${name}.${upstream.domain}/";
               inherit (sites.${name}) description icon;
-              group = "On a network with a box";
+              group = "On a network with a runner";
             }
           ) upstream.expose
         )
@@ -43,7 +43,7 @@ in
         lib.mkForce (
           lib.concatStringsSep "," (
             [ "${host}.${tailnet}" ]
-            ++ map (box: "${host}.${box}.${upstream.domain}") boxes
+            ++ map (runner: "${host}.${runner}.${upstream.domain}") runners
             ++ lib.optional upstream.shortNames "${host}.${upstream.domain}"
           )
         )

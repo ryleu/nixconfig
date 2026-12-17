@@ -11,7 +11,7 @@ any moment in time. here's a list:
 - `monument`
   - Dell PowerEdge R730
   - this is a server that chills in the basement.
-    it operates mostly as a NAS and a minecraft server box.
+    it operates mostly as a NAS and a minecraft server runner.
     i run truenas scale on it, though i want to change it to nixos.
   - the name comes from it being a monumental effort to procure and set up
 - `amulet`
@@ -26,9 +26,9 @@ any moment in time. here's a list:
 - [`obelisk`](../modules/hosts/obelisk) (formerly `rectangle`)
   - custom build: AM4 platform, ryzen 5800X, rx7600xt
   - headless server
-- [`cairn`](../modules/hosts/cairn)
+- [`cairn`](../modules/hosts/runners.nix)
   - Raspberry Pi 4B
-  - the development kudzu box
+  - the development kudzu runner
 - [`stela`](../modules/hosts/stela) (formerly `ethernet-port`)
   - Thinkpad P14 Gen 6 AMD
 

@@ -1,5 +1,5 @@
-# fills in the box's router, reporter and kudzu.local page from the rest of
-# the flake: every host that plugs in kudzu-upstream is somewhere this box
+# fills in the runner's router, reporter and kudzu.local page from the rest of
+# the flake: every host that plugs in kudzu-upstream is somewhere this runner
 # routes to
 { config, lib, ... }:
 let
@@ -24,14 +24,14 @@ in
       options.domain = lib.mkOption {
         type = lib.types.str;
         default = "holymike.com";
-        description = "Domain the box's hostnames are under: <site>.<box>.<domain>.";
+        description = "Domain the runner's hostnames are under: <site>.<runner>.<domain>.";
       };
     };
 
   flake.modules.nixos.kudzu =
     { config, ... }:
     let
-      box = config.networking.hostName;
+      runner = config.networking.hostName;
       inherit (config.parts.kudzu) domain;
 
       # a server answers for its own name and for each site it exposes
@@ -46,10 +46,10 @@ in
         ) servers
       );
 
-      url = site: "https://${site}.${box}.${domain}/";
+      url = site: "https://${site}.${runner}.${domain}/";
       shortUrl = site: "https://${site}.${domain}/";
 
-      # the same names with no box in them, for a lan that uses this box as
+      # the same names with no runner in them, for a lan that uses this runner as
       # its dns server. only from servers that serve them
       shortNames = lib.filter (n: n.short) names;
       checkName = "kudzu-check";
@@ -88,14 +88,14 @@ in
         router = {
           enable = servers != { };
           routes =
-            lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${box}.${domain}" n.to) names)
+            lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${runner}.${domain}" n.to) names)
             // lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${domain}" n.to) shortNames)
             # every server answers the check name. the first one will do
             // lib.optionalAttrs (shortNames != [ ]) {
               "${checkName}.${domain}" = (lib.head shortNames).to;
             }
             // {
-              # the one name the box answers itself
+              # the one name the runner answers itself
               "${config.services.kudzu.portal.name}.local" =
                 "127.0.0.1:${toString config.services.kudzu.portal.httpsPort}";
             };

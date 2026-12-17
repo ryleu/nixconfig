@@ -40,7 +40,7 @@ cf -X PUT "$api/accounts/$account/workers/scripts/$script" \
 
 # the wildcard has to go through cloudflare for the worker to see it. 100::
 # is the usual stand-in for "there is no server behind this"
-wildcard='{"type":"AAAA","name":"*.'$domain'","content":"100::","proxied":true,"ttl":1,"comment":"kudzu: help page for names not reached through a box"}'
+wildcard='{"type":"AAAA","name":"*.'$domain'","content":"100::","proxied":true,"ttl":1,"comment":"kudzu: help page for names not reached through a runner"}'
 current=$(cf "$api/zones/$zone/dns_records?name=%2A.$domain")
 if [ "$(jq -r 'length' <<<"$current")" = 1 ] \
   && [ "$(jq -r '.[0] | "\(.type) \(.content) \(.proxied)"' <<<"$current")" = "AAAA 100:: true" ]; then

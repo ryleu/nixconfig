@@ -1,6 +1,6 @@
-# the server's side of kudzu: caddy answers <site>.<box>.<domain> for every
-# box, with one wildcard certificate per box. the box passes tls through
-# untouched, so the certificate lives here and not on the box
+# the server's side of kudzu: caddy answers <site>.<runner>.<domain> for every
+# runner, with one wildcard certificate per runner. the runner passes tls through
+# untouched, so the certificate lives here and not on the runner
 #
 # a plain nixos module with its own options. kudzu-upstream fills them in
 {
@@ -10,9 +10,9 @@
       cfg = config.services.kudzu.serve;
 
       site =
-        box: name: to:
+        runner: name: to:
         let
-          host = "${name}.${box}.${cfg.domain}";
+          host = "${name}.${runner}.${cfg.domain}";
         in
         ''
           @${name} host ${host}
@@ -22,7 +22,7 @@
           }
         '';
 
-      box = name: {
+      runner = name: {
         name = "*.${name}.${cfg.domain}";
         # the default log file is named after the site, `*` and all
         value.logFormat = "output file ${config.services.caddy.logDir}/access-kudzu-${name}.log";
@@ -32,8 +32,8 @@
           }
 
           ${lib.concatStrings (lib.mapAttrsToList (site name) cfg.sites)}
-          # <server>.<box>.<domain> is the server's front page, or a line
-          # saying which server the box reached
+          # <server>.<runner>.<domain> is the server's front page, or a line
+          # saying which server the runner reached
           @self host ${cfg.name}.${name}.${cfg.domain}
           handle @self {
             ${
@@ -50,7 +50,7 @@
         '';
       };
 
-      # the same things at <site>.<domain>, for networks that use a box as
+      # the same things at <site>.<domain>, for networks that use a runner as
       # their dns server. one certificate per name, not a wildcard for the
       # whole domain
       short =
@@ -79,7 +79,7 @@
             if cfg.root != null then "reverse_proxy ${cfg.root}" else ''respond "kudzu: ${cfg.name}"''
           ))
           # the kudzu.local page loads this to see whether the device it is
-          # shown on uses a box for dns
+          # shown on uses a runner for dns
           (short cfg.checkName ''
             header Access-Control-Allow-Origin *
             header Cache-Control no-store
@@ -89,29 +89,29 @@
     in
     {
       options.services.kudzu.serve = {
-        enable = lib.mkEnableOption "serving this machine's sites to kudzu boxes";
+        enable = lib.mkEnableOption "serving this machine's sites to kudzu runners";
         name = lib.mkOption {
           type = lib.types.str;
           default = config.networking.hostName;
-          description = "This server's name. <name>.<box>.<domain> answers for the server itself.";
+          description = "This server's name. <name>.<runner>.<domain> answers for the server itself.";
         };
         root = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
           example = "localhost:8082";
-          description = "What to serve at <name>.<box>.<domain>. A status line when unset.";
+          description = "What to serve at <name>.<runner>.<domain>. A status line when unset.";
         };
         domain = lib.mkOption {
           type = lib.types.str;
-          description = "Domain the box hostnames are under.";
+          description = "Domain the runner hostnames are under.";
         };
-        boxes = lib.mkOption {
+        runners = lib.mkOption {
           type = lib.types.listOf lib.types.str;
-          description = "Names of the boxes to answer for.";
+          description = "Names of the runners to answer for.";
         };
         sites = lib.mkOption {
           default = { };
-          description = "What to serve at <site>.<box>.<domain>.";
+          description = "What to serve at <site>.<runner>.<domain>.";
           type = lib.types.attrsOf (
             lib.types.submodule {
               options = {
@@ -131,12 +131,12 @@
         shortNames = lib.mkOption {
           type = lib.types.bool;
           default = false;
-          description = "Also answer <site>.<domain>, with no box in the name.";
+          description = "Also answer <site>.<domain>, with no runner in the name.";
         };
         checkName = lib.mkOption {
           type = lib.types.str;
           default = "kudzu-check";
-          description = "<checkName>.<domain> answers a fixed line, for telling whether a device uses a box for dns.";
+          description = "<checkName>.<domain> answers a fixed line, for telling whether a device uses a runner for dns.";
         };
         tls = lib.mkOption {
           type = lib.types.lines;
@@ -162,7 +162,7 @@
 
         services.caddy = {
           enable = true;
-          virtualHosts = lib.listToAttrs (map box cfg.boxes ++ lib.optionals cfg.shortNames shortSites);
+          virtualHosts = lib.listToAttrs (map runner cfg.runners ++ lib.optionals cfg.shortNames shortSites);
         };
       };
     };

@@ -1,8 +1,8 @@
-"""Keeps each kudzu box's wildcard dns record on its current lan address.
+"""Keeps each kudzu runner's wildcard dns record on its current lan address.
 
-A box posts its address to /v1/report over the tailnet. Which box is asking
-comes from tailscale, not from the request, so a box can only move its own
-record. /v1/status shows the last report from every box.
+A runner posts its address to /v1/report over the tailnet. Which runner is asking
+comes from tailscale, not from the request, so a runner can only move its own
+record. /v1/status shows the last report from every runner.
 """
 
 import ipaddress
@@ -18,15 +18,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 API = os.environ["KUDZU_API_BASE"].rstrip("/")
 TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 DOMAIN = os.environ["KUDZU_DOMAIN"]
-BOXES = set(os.environ["KUDZU_BOXES"].split())
+RUNNERS = set(os.environ["KUDZU_RUNNERS"].split())
 LISTEN = os.environ.get("KUDZU_LISTEN", "0.0.0.0")
 PORT = int(os.environ["KUDZU_PORT"])
 TTL = 60
 
 lock = threading.Lock()
 zone_id = None
-# box -> {"address", "rebind", "reported", "changed"}
-boxes = {}
+# runner -> {"address", "rebind", "reported", "changed"}
+runners = {}
 
 
 def log(message):
@@ -50,8 +50,8 @@ def cloudflare(method, path, body=None):
     return data["result"]
 
 
-def set_record(box, address):
-    """Point *.<box>.<domain> at address. Returns whether it had to change."""
+def set_record(runner, address):
+    """Point *.<runner>.<domain> at address. Returns whether it had to change."""
     global zone_id
     if zone_id is None:
         zones = cloudflare("GET", "/zones?name=" + urllib.parse.quote(DOMAIN, safe=""))
@@ -59,14 +59,14 @@ def set_record(box, address):
             raise RuntimeError(f"cloudflare: no zone called {DOMAIN}")
         zone_id = zones[0]["id"]
 
-    name = f"*.{box}.{DOMAIN}"
+    name = f"*.{runner}.{DOMAIN}"
     record = {
         "type": "A",
         "name": name,
         "content": address,
         "ttl": TTL,
         "proxied": False,
-        "comment": f"kudzu box {box}: lan address",
+        "comment": f"kudzu runner {runner}: lan address",
     }
     records = f"/zones/{zone_id}/dns_records"
     found = cloudflare(
@@ -82,7 +82,7 @@ def set_record(box, address):
     return True
 
 
-def box_at(source):
+def runner_at(source):
     """The tailnet machine name behind a source address, or None."""
     try:
         out = subprocess.run(
@@ -124,16 +124,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/status":
             return self.reply(404, {"error": "not found"})
         with lock:
-            self.reply(200, {"domain": DOMAIN, "boxes": boxes})
+            self.reply(200, {"domain": DOMAIN, "runners": runners})
 
     def do_POST(self):
         if self.path != "/v1/report":
             return self.reply(404, {"error": "not found"})
 
-        box = box_at(self.client_address[0])
-        if box not in BOXES:
-            log(f"refused a report from {self.client_address[0]} ({box})")
-            return self.reply(403, {"error": "not a kudzu box"})
+        runner = runner_at(self.client_address[0])
+        if runner not in RUNNERS:
+            log(f"refused a report from {self.client_address[0]} ({runner})")
+            return self.reply(403, {"error": "not a kudzu runner"})
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -146,31 +146,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "address is not a private ipv4 address"})
 
         with lock:
-            previous = boxes.get(box, {})
+            previous = runners.get(runner, {})
             changed = False
             # cloudflare is only asked when the address moves, or on the first
             # report after a start
             if previous.get("address") != address:
                 try:
-                    changed = set_record(box, address)
-                except Exception as error:  # report it to the box, keep serving
-                    log(f"{box}: could not set {address}: {error}")
+                    changed = set_record(runner, address)
+                except Exception as error:  # report it to the runner, keep serving
+                    log(f"{runner}: could not set {address}: {error}")
                     return self.reply(502, {"error": "dns update failed"})
                 log(
-                    f"{box}: *.{box}.{DOMAIN} -> {address}"
+                    f"{runner}: *.{runner}.{DOMAIN} -> {address}"
                     + ("" if changed else " (already set)")
                 )
             if previous.get("rebind") != rebind:
-                log(f"{box}: rebind check is {rebind}")
-            boxes[box] = {
+                log(f"{runner}: rebind check is {rebind}")
+            runners[runner] = {
                 "address": address,
                 "rebind": rebind,
                 "reported": int(time.time()),
                 "changed": int(time.time()) if changed else previous.get("changed"),
             }
-        self.reply(200, {"box": box, "address": address, "changed": changed})
+        self.reply(200, {"runner": runner, "address": address, "changed": changed})
 
 
 if __name__ == "__main__":
-    log(f"kudzu updater for {DOMAIN}, boxes: {' '.join(sorted(BOXES)) or '(none)'}")
+    log(f"kudzu updater for {DOMAIN}, runners: {' '.join(sorted(RUNNERS)) or '(none)'}")
     ThreadingHTTPServer((LISTEN, PORT), Handler).serve_forever()

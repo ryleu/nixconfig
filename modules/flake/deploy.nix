@@ -10,10 +10,11 @@
 }:
 let
   deployable = lib.filterAttrs (_: host: host.parts.server != null) config.hosts;
-  # kudzu boxes are built here and pushed. they log in as the passwordless
-  # `claude` account. a box that is not on the tailnet yet can be reached with
-  # `deploy .#<name> --hostname <name>.local`
-  boxes = lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts;
+  # kudzu runners are built here and pushed. one with kudzu-dev plugged in
+  # takes the passwordless `claude` account, any other asks for ryleu's
+  # password like a server. a runner that is not on the tailnet yet can be
+  # reached with `deploy .#<name> --hostname <name>.local`
+  runners = lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts;
 
   # deploy-rs's activation helpers, using the deploy-rs binary nixpkgs already
   # has cached. building deploy-rs itself for arm under emulation takes ages
@@ -53,18 +54,20 @@ in
         }
       ) deployable
       // lib.mapAttrs (
-        name: _:
+        name: host:
         let
           system = config.flake.nixosConfigurations.${name};
         in
         {
           # magicdns
           hostname = name;
-          sshUser = "claude";
-          interactiveSudo = false;
           profiles.system.path = (cachedLib system.pkgs.stdenv.hostPlatform.system).activate.nixos system;
         }
-      ) boxes;
+        // lib.optionalAttrs (host.parts.kudzu-dev != null) {
+          sshUser = "claude";
+          interactiveSudo = false;
+        }
+      ) runners;
   };
 
   # make sure all deploy-rs nodes work with nix flake check

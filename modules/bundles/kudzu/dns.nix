@@ -1,8 +1,8 @@
-# the box as a lan's dns server. answers a short list of names with the box's
+# the runner as a lan's dns server. answers a short list of names with the runner's
 # own lan address and passes everything else on, so <site>.<domain> reaches
-# the box on any network that uses it for dns
+# the runner on any network that uses it for dns
 #
-# a network opts in by handing out the box's address as its dns server, or a
+# a network opts in by handing out the runner's address as its dns server, or a
 # single device by setting it by hand
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in
@@ -18,7 +18,7 @@
       cfg = config.services.kudzu.dns;
       dir = "/run/kudzu-dns";
 
-      # keeps the names on the box's current lan address, and the first
+      # keeps the names on the runner's current lan address, and the first
       # upstream on the lan's own router so names only it knows still resolve
       track = pkgs.writeShellApplication {
         name = "kudzu-dns-track";
@@ -69,7 +69,7 @@
         names = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           example = [ "amp.holymike.com" ];
-          description = "Names answered with the box's lan address. Everything else is passed on.";
+          description = "Names answered with the runner's lan address. Everything else is passed on.";
         };
         fallback = lib.mkOption {
           type = lib.types.listOf lib.types.str;
@@ -84,7 +84,7 @@
       config = lib.mkIf cfg.enable {
         services.dnsmasq = {
           enable = true;
-          # the box keeps its own resolver. this one is for the lan
+          # the runner keeps its own resolver. this one is for the lan
           resolveLocalQueries = false;
           settings = {
             # each lan address as it comes and goes, never the tailnet
@@ -100,7 +100,7 @@
             # the router first, then the fallbacks
             resolv-file = "${dir}/upstream";
             strict-order = true;
-            # a router told to use the box for its own lookups would send
+            # a router told to use the runner for its own lookups would send
             # every question round in a circle
             dns-loop-detect = true;
 
@@ -108,7 +108,7 @@
 
             local = [
               # firefox stops using its own encrypted dns, which would skip
-              # the box, when the network says this name does not exist
+              # the runner, when the network says this name does not exist
               "/use-application-dns.net/"
               # .local is mdns's. answer "no such name" here and now, or
               # devices wait on the upstream before they try mdns
@@ -124,7 +124,7 @@
         ];
 
         systemd.services.kudzu-dns-track = {
-          description = "Keep kudzu's DNS answers on the box's LAN address";
+          description = "Keep kudzu's DNS answers on the runner's LAN address";
           wantedBy = [ "multi-user.target" ];
           after = [ "systemd-tmpfiles-setup.service" ];
           serviceConfig = {
