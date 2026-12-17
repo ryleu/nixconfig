@@ -104,6 +104,13 @@ in
         email = lib.mkIf (cfg.email != null) cfg.email;
       };
 
+      # both read the token into their environment when they start, so a new
+      # token means nothing to them until they are started again
+      systemd.services = {
+        caddy.restartTriggers = [ config.age.secrets.kudzu-cloudflare-env.file ];
+        kudzu-updater.restartTriggers = [ config.age.secrets.kudzu-cloudflare-env.file ];
+      };
+
       services.kudzu = {
         serve = {
           enable = true;
