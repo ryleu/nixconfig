@@ -113,7 +113,12 @@
               # .local is mdns's. answer "no such name" here and now, or
               # devices wait on the upstream before they try mdns
               "/local/"
-            ];
+            ]
+            # the runner's own names are answered here and nowhere else. left
+            # alone, dnsmasq passes on every question about them but the one
+            # for an ipv4 address, and the public answer to the rest (ipv6,
+            # https records) sends a device to the help page instead
+            ++ map (name: "/${name}/") cfg.names;
           };
         };
 

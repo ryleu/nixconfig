@@ -66,7 +66,12 @@ in
                 resolveLocalQueries = false;
                 settings = {
                   no-resolv = true;
-                  address = "/printer.lan/10.9.8.7";
+                  address = [
+                    "/printer.lan/10.9.8.7"
+                    # what public dns says about a short name: somewhere else
+                    "/app.kudzu.test/fd00::1"
+                    "/app.kudzu.test/10.1.1.1"
+                  ];
                 };
               };
               networking.firewall.allowedUDPPorts = [ 53 ];
@@ -263,6 +268,12 @@ in
                 runner.wait_for_unit("dnsmasq.service")
                 out = client.wait_until_succeeds("dig +short +time=2 +tries=1 A app.kudzu.test @${runner} | grep .")
                 assert out.strip() == "${runner}", out
+
+            with subtest("the runner alone answers for the short names, whatever is asked"):
+                out = client.succeed("dig +time=2 +tries=1 AAAA app.kudzu.test @${runner}")
+                assert "status: NOERROR" in out and "ANSWER: 0" in out, out
+                out = client.succeed("dig +time=2 +tries=1 HTTPS app.kudzu.test @${runner}")
+                assert "ANSWER: 0" in out, out
 
             with subtest("the runner passes other names to the lan's resolver"):
                 out = client.succeed("dig +short +time=2 +tries=1 A printer.lan @${runner}")
