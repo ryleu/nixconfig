@@ -24,6 +24,7 @@
       face-unlock.camera = "/dev/v4l/by-path/pci-0000:c4:00.4-usb-0:1:1.2-video-index0";
       bitwarden-bridge = { };
       music = { };
+      kudzu-deploy-key = { };
     };
 
     users = {

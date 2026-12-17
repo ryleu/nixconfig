@@ -37,6 +37,7 @@ in
                   root = "localhost:8000";
                   sites = {
                     app.upstream = "localhost:8000";
+                    spread.upstream = "localhost:8000";
                     pathed = {
                       upstream = "localhost:8000";
                       redirectTo = "/_/pathed/";
@@ -107,12 +108,17 @@ in
                 router = {
                   enable = true;
                   routes = {
-                    "app.runner.kudzu.test" = "${server}:443";
-                    "pathed.runner.kudzu.test" = "${server}:443";
-                    "server.runner.kudzu.test" = "${server}:443";
-                    "kudzu.local" = "127.0.0.1:8443";
-                    "app.kudzu.test" = "${server}:443";
-                    "kudzu-check.kudzu.test" = "${server}:443";
+                    "app.runner.kudzu.test" = [ "${server}:443" ];
+                    "pathed.runner.kudzu.test" = [ "${server}:443" ];
+                    "server.runner.kudzu.test" = [ "${server}:443" ];
+                    "kudzu.local" = [ "127.0.0.1:8443" ];
+                    # two trellises, and nothing is at the first
+                    "spread.runner.kudzu.test" = [
+                      "192.168.1.250:443"
+                      "${server}:443"
+                    ];
+                    "app.kudzu.test" = [ "${server}:443" ];
+                    "kudzu-check.kudzu.test" = [ "${server}:443" ];
                   };
                 };
                 reporter = {
@@ -195,6 +201,11 @@ in
                 assert "Caddy Local Authority" in out, out
                 # the only key on the runner is the one it signs kudzu.local with
                 runner.fail("find / -xdev \\( -name '*.key' -o -name '*.pem' \\) -path '*kudzu*' -not -path '/var/lib/kudzu-portal/*' | grep .")
+
+            with subtest("a name with a dead trellis behind it still answers, every time"):
+                for attempt in range(6):
+                    out = client.succeed("${curl "spread"} --max-time 20 https://spread.runner.kudzu.test/spread")
+                    assert "hello from app at /spread" in out, out
 
             with subtest("a name that is not routed is dropped"):
                 client.fail("${curl "nope"} https://nope.runner.kudzu.test/")

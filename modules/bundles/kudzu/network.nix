@@ -1,4 +1,8 @@
 # ethernet only, on whatever address the LAN hands out
+{ config, ... }:
+let
+  inherit (config.helpers) kudzuDeployKey;
+in
 {
   flake.modules.nixos.kudzu = {
     networking = {
@@ -38,8 +42,10 @@
       enable = true;
       settings = {
         PasswordAuthentication = false;
-        PermitRootLogin = "no";
+        # root gets in with a key only, and only `deploy` has one
+        PermitRootLogin = "prohibit-password";
       };
     };
+    users.users.root.openssh.authorizedKeys.keys = [ kudzuDeployKey ];
   };
 }

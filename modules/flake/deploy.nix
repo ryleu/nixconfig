@@ -10,11 +10,22 @@
 }:
 let
   deployable = lib.filterAttrs (_: host: host.parts.server != null) config.hosts;
-  # kudzu runners are built here and pushed. one with kudzu-dev plugged in
-  # takes the passwordless `claude` account, any other asks for ryleu's
-  # password like a server. a runner that is not on the tailnet yet can be
-  # reached with `deploy .#<name> --hostname <name>.local`
+  # kudzu runners are built here and pushed. a runner that is not on the
+  # tailnet yet can be reached with `deploy .#<name> --hostname <name>.local`
   runners = lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts;
+
+  # runners and trellises take root with the kudzu deploy key, so a deploy to
+  # one asks for no password. the key is at this path on a machine that plugs
+  # in kudzu-deploy-key
+  kudzu = host: host.parts.kudzu != null || host.parts.kudzu-trellis != null;
+  asRoot = {
+    sshUser = "root";
+    interactiveSudo = false;
+    sshOpts = [
+      "-i"
+      "/run/agenix/kudzu-deploy-key"
+    ];
+  };
 
   # deploy-rs's activation helpers, using the deploy-rs binary nixpkgs already
   # has cached. building deploy-rs itself for arm under emulation takes ages
@@ -41,7 +52,7 @@ in
 
     nodes =
       lib.mapAttrs (
-        name: _:
+        name: host:
         let
           system = config.flake.nixosConfigurations.${name};
         in
@@ -52,6 +63,7 @@ in
             inputs.deploy-rs.lib.${system.pkgs.stdenv.hostPlatform.system}.activate.nixos
               system;
         }
+        // lib.optionalAttrs (kudzu host) asRoot
       ) deployable
       // lib.mapAttrs (
         name: host:
@@ -63,10 +75,7 @@ in
           hostname = name;
           profiles.system.path = (cachedLib system.pkgs.stdenv.hostPlatform.system).activate.nixos system;
         }
-        // lib.optionalAttrs (host.parts.kudzu-dev != null) {
-          sshUser = "claude";
-          interactiveSudo = false;
-        }
+        // lib.optionalAttrs (kudzu host) asRoot
       ) runners;
   };
 

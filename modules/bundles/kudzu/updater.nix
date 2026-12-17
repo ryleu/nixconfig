@@ -2,7 +2,7 @@
 # each runner's wildcard record in cloudflare on it. holds no state, so it can
 # run on more than one server
 #
-# a plain nixos module with its own options. kudzu-upstream fills them in
+# a plain nixos module with its own options. kudzu-trellis fills them in
 {
   flake.modules.nixos.kudzu-updater =
     {

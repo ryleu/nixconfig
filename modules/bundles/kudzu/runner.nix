@@ -1,13 +1,13 @@
-# fills in the runner's router, reporter and kudzu.local page from the rest of
-# the flake: every host that plugs in kudzu-upstream is somewhere this runner
-# routes to
+# fills in a runner's router, reporter, kudzu.local page and dns server from
+# the rest of the flake: every host that plugs in kudzu-trellis is somewhere
+# this runner routes to
 { config, lib, ... }:
 let
-  servers = lib.mapAttrs (_: host: host.parts.kudzu-upstream) (
-    lib.filterAttrs (_: host: host.parts.kudzu-upstream != null) config.hosts
+  trellises = lib.mapAttrs (_: host: host.parts.kudzu-trellis) (
+    lib.filterAttrs (_: host: host.parts.kudzu-trellis != null) config.hosts
   );
 
-  # a server's caddy sites as it ends up configured, for their descriptions
+  # a trellis's caddy sites as it ends up configured, for their descriptions
   sitesOf = name: config.flake.nixosConfigurations.${name}.config.parts.caddy.sites;
 in
 {
@@ -33,89 +33,88 @@ in
     let
       runner = config.networking.hostName;
       inherit (config.parts.kudzu) domain;
+      inherit (config.services.kudzu) portal;
 
-      # a server answers for its own name and for each site it exposes
-      names = lib.concatLists (
+      # a trellis answers for its own name and for each site it exposes
+      served = lib.concatLists (
         lib.mapAttrsToList (
-          name: server:
+          name: trellis:
           map (site: {
             inherit site;
-            to = "${server.address}:443";
-            short = server.shortNames;
-          }) ([ name ] ++ server.expose)
-        ) servers
+            trellis = name;
+            to = "${trellis.address}:443";
+            short = trellis.shortNames;
+          }) ([ name ] ++ trellis.expose)
+        ) trellises
       );
 
-      url = site: "https://${site}.${runner}.${domain}/";
-      shortUrl = site: "https://${site}.${domain}/";
+      # site -> every trellis that serves it. a site that several trellises
+      # expose can be reached through any of them
+      everywhere = lib.groupBy (s: s.site) served;
+      # the same, counting only trellises that also serve the short names
+      short = lib.filterAttrs (_: at: at != [ ]) (lib.mapAttrs (_: lib.filter (s: s.short)) everywhere);
+      targets = map (s: s.to);
 
-      # the same names with no runner in them, for a lan that uses this runner as
-      # its dns server. only from servers that serve them
-      shortNames = lib.filter (n: n.short) names;
       checkName = "kudzu-check";
+      url = site: "https://${site}.${runner}.${domain}/";
+      shortUrl = site: if short ? ${site} then "https://${site}.${domain}/" else null;
 
-      # what the kudzu.local page lists: each server's front page if it
-      # shares one, then its sites
-      listed = lib.concatLists (
-        lib.mapAttrsToList (
-          name: server:
-          lib.optional server.exposeRoot {
-            inherit name;
-            url = url name;
-            shortUrl = if server.shortNames then shortUrl name else null;
-            description = "Front page";
-          }
-          ++ map (site: {
-            name = site;
-            url = url site;
-            shortUrl = if server.shortNames then shortUrl site else null;
-            inherit ((sitesOf name).${site}) description;
-          }) server.expose
-        ) servers
-      );
+      # what the kudzu.local page lists: each trellis's front page if it
+      # shares one, then the sites
+      listed =
+        lib.mapAttrsToList (name: _: {
+          inherit name;
+          url = url name;
+          shortUrl = shortUrl name;
+          description = "Front page";
+        }) (lib.filterAttrs (_: trellis: trellis.exposeRoot) trellises)
+        ++ lib.mapAttrsToList (site: at: {
+          name = site;
+          url = url site;
+          shortUrl = shortUrl site;
+          inherit ((sitesOf (lib.head at).trellis).${site}) description;
+        }) (lib.filterAttrs (site: _: !(trellises ? ${site})) everywhere);
     in
     {
       assertions = [
         {
-          assertion = lib.allUnique (map (n: n.site) names);
-          message = "kudzu: two servers serve a site with the same name (${
-            lib.concatMapStringsSep ", " (n: n.site) names
-          })";
+          # its own name is the one thing only that trellis answers for
+          assertion = lib.all (name: lib.length everywhere.${name} == 1) (lib.attrNames trellises);
+          message = "kudzu: a trellis exposes a site that has the same name as a trellis (${lib.concatStringsSep ", " (lib.attrNames trellises)})";
         }
       ];
 
       services.kudzu = {
         router = {
-          enable = servers != { };
+          enable = trellises != { };
           routes =
-            lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${runner}.${domain}" n.to) names)
-            // lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${domain}" n.to) shortNames)
-            # every server answers the check name. the first one will do
-            // lib.optionalAttrs (shortNames != [ ]) {
-              "${checkName}.${domain}" = (lib.head shortNames).to;
+            lib.mapAttrs' (site: at: lib.nameValuePair "${site}.${runner}.${domain}" (targets at)) everywhere
+            // lib.mapAttrs' (site: at: lib.nameValuePair "${site}.${domain}" (targets at)) short
+            # every trellis that serves short names answers the check name
+            // lib.optionalAttrs (short != { }) {
+              "${checkName}.${domain}" = lib.unique (targets (lib.concatLists (lib.attrValues short)));
             }
             // {
               # the one name the runner answers itself
-              "${config.services.kudzu.portal.name}.local" =
-                "127.0.0.1:${toString config.services.kudzu.portal.httpsPort}";
+              "${portal.name}.local" = [ "127.0.0.1:${toString portal.httpsPort}" ];
             };
         };
         reporter = {
-          enable = servers != { };
+          enable = trellises != { };
           inherit domain;
           updaters = lib.mapAttrsToList (
-            _: server: "http://${server.address}:${toString server.updaterPort}"
-          ) servers;
+            _: trellis: "http://${trellis.address}:${toString trellis.updaterPort}"
+          ) trellises;
         };
         portal = {
-          enable = servers != { };
+          enable = trellises != { };
           inherit domain;
           sites = listed;
-          dnsCheckUrl = if shortNames != [ ] then "https://${checkName}.${domain}/" else null;
+          dnsCheckUrl = if short != { } then "https://${checkName}.${domain}/" else null;
         };
         dns = {
-          enable = shortNames != [ ];
-          names = map (n: "${n.site}.${domain}") shortNames ++ [ "${checkName}.${domain}" ];
+          enable = short != { };
+          names = map (site: "${site}.${domain}") (lib.attrNames short) ++ [ "${checkName}.${domain}" ];
         };
       };
     };

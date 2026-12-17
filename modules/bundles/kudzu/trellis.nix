@@ -1,6 +1,6 @@
 # a server that kudzu runners route to. plug it in beside caddy:
 #
-#   parts.kudzu-upstream = {
+#   parts.kudzu-trellis = {
 #     address = "100.x.y.z";      # this machine on the tailnet
 #     expose = [ "amp" ];         # caddy sites to serve through runners
 #     exposeRoot = true;          # and the homepage
@@ -8,18 +8,18 @@
 #
 # every runner then routes <site>.<runner>.<domain> here, and this machine keeps
 # the runners' dns records current
-{ config, lib, ... }:
+flake@{ config, lib, ... }:
 let
   runners = lib.attrNames (lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts);
 in
 {
-  requires.kudzu-upstream = [
+  requires.kudzu-trellis = [
     "caddy"
     "kudzu-serve"
     "kudzu-updater"
   ];
 
-  settings.kudzu-upstream =
+  settings.kudzu-trellis =
     { lib, ... }:
     {
       options = {
@@ -73,7 +73,7 @@ in
       };
     };
 
-  flake.modules.nixos.kudzu-upstream =
+  flake.modules.nixos.kudzu-trellis =
     {
       config,
       lib,
@@ -81,15 +81,27 @@ in
       ...
     }:
     let
-      cfg = config.parts.kudzu-upstream;
+      inherit (flake.config.helpers) kudzuDeployKey;
+      cfg = config.parts.kudzu-trellis;
       inherit (config.parts.caddy) sites;
       token = config.age.secrets.kudzu-cloudflare-env.path;
     in
     {
       assertions = map (name: {
         assertion = sites ? ${name};
-        message = "kudzu-upstream: expose names '${name}', which is not a caddy site";
+        message = "kudzu-trellis: expose names '${name}', which is not a caddy site";
       }) cfg.expose;
+
+      # `deploy` comes in as root with the kudzu deploy key, and only over the
+      # tailnet. the server bundle lets no one be root otherwise
+      users.users.root.openssh.authorizedKeys.keys = [ kudzuDeployKey ];
+      services.openssh.settings = {
+        PermitRootLogin = lib.mkForce "prohibit-password";
+        AllowUsers = [
+          "root@100.64.0.0/10"
+          "root@fd7a:115c:a1e0::/48"
+        ];
+      };
 
       # CLOUDFLARE_API_TOKEN, for the dns updater and caddy's dns challenge
       age.secrets.kudzu-cloudflare-env.file = ../../../secrets/kudzu-cloudflare-env.age;

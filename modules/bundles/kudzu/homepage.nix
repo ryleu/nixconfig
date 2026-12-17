@@ -9,7 +9,7 @@ in
   flake.modules.nixos.homepage =
     { config, ... }:
     let
-      upstream = config.parts.kudzu-upstream or null;
+      upstream = config.parts.kudzu-trellis or null;
       host = config.networking.hostName;
       inherit (config.parts.caddy) sites tailnet;
     in

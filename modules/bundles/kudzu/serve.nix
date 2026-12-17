@@ -2,7 +2,7 @@
 # runner, with one wildcard certificate per runner. the runner passes tls through
 # untouched, so the certificate lives here and not on the runner
 #
-# a plain nixos module with its own options. kudzu-upstream fills them in
+# a plain nixos module with its own options. kudzu-trellis fills them in
 {
   flake.modules.nixos.kudzu-serve =
     { config, lib, ... }:
