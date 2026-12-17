@@ -33,6 +33,7 @@ in
                   domain = "kudzu.test";
                   boxes = [ "box" ];
                   tls = "issuer internal";
+                  root = "localhost:8000";
                   sites = {
                     app.upstream = "localhost:8000";
                     pathed = {
@@ -127,9 +128,9 @@ in
                 out = client.wait_until_succeeds("${curl "app"} https://app.box.kudzu.test/x")
                 assert "hello from app at /x" in out, out
 
-            with subtest("the server's own name answers with a status line"):
-                out = client.succeed("${curl "server"} https://server.box.kudzu.test/")
-                assert "kudzu: server via box" in out, out
+            with subtest("the server's own name answers with its front page"):
+                out = client.succeed("${curl "server"} https://server.box.kudzu.test/front")
+                assert "hello from app at /front" in out, out
 
             with subtest("a site that needs its path is sent there"):
                 out = client.succeed("${curl "pathed"} -o /dev/null -w '%{http_code} %{redirect_url}' https://pathed.box.kudzu.test/")

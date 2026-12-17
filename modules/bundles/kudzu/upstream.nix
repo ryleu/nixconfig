@@ -3,6 +3,7 @@
 #   parts.kudzu-upstream = {
 #     address = "100.x.y.z";      # this machine on the tailnet
 #     expose = [ "amp" ];         # caddy sites to serve through boxes
+#     exposeRoot = true;          # and the homepage
 #   };
 #
 # every box then routes <site>.<box>.<domain> here, and this machine keeps
@@ -39,6 +40,11 @@ in
             Names of caddy sites to serve through boxes. Anyone on a box's lan
             can reach these, so each needs its own login.
           '';
+        };
+        exposeRoot = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Serve caddy's root (the homepage) at <host>.<box>.<domain>.";
         };
         updaterPort = lib.mkOption {
           type = lib.types.port;
@@ -83,6 +89,7 @@ in
           enable = true;
           inherit boxes;
           inherit (cfg) domain;
+          root = if cfg.exposeRoot then config.parts.caddy.root else null;
           sites = lib.genAttrs cfg.expose (
             name:
             let

@@ -32,10 +32,16 @@
           }
 
           ${lib.concatStrings (lib.mapAttrsToList (site name) cfg.sites)}
-          # <server>.<box>.<domain> says which server a box reached
+          # <server>.<box>.<domain> is the server's front page, or a line
+          # saying which server the box reached
           @self host ${cfg.name}.${name}.${cfg.domain}
           handle @self {
-            respond "kudzu: ${cfg.name} via ${name}"
+            ${
+              if cfg.root != null then
+                "reverse_proxy ${cfg.root}"
+              else
+                ''respond "kudzu: ${cfg.name} via ${name}"''
+            }
           }
 
           handle {
@@ -50,7 +56,13 @@
         name = lib.mkOption {
           type = lib.types.str;
           default = config.networking.hostName;
-          description = "This server's name. <name>.<box>.<domain> answers with a status line.";
+          description = "This server's name. <name>.<box>.<domain> answers for the server itself.";
+        };
+        root = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "localhost:8082";
+          description = "What to serve at <name>.<box>.<domain>. A status line when unset.";
         };
         domain = lib.mkOption {
           type = lib.types.str;
@@ -97,7 +109,7 @@
         assertions = [
           {
             assertion = !(cfg.sites ? ${cfg.name});
-            message = "kudzu: the site '${cfg.name}' has the same name as the server, which is taken by the status line";
+            message = "kudzu: the site '${cfg.name}' has the same name as the server, which is taken by the server itself";
           }
         ];
 
