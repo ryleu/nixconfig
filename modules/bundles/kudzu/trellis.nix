@@ -3,6 +3,7 @@
 #   parts.kudzu-trellis = {
 #     address = "100.x.y.z";      # this machine on the tailnet
 #     expose = [ "amp" ];         # caddy sites to serve through runners
+#     shared = [ "amp" ];         # of those, ones other trellises run too
 #     exposeRoot = true;          # and the homepage
 #   };
 #
@@ -39,6 +40,16 @@ in
           description = ''
             Names of caddy sites to serve through runners. Anyone on a runner's lan
             can reach these, so each needs its own login.
+          '';
+        };
+        shared = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = ''
+            Sites in `expose` that are one service running on several
+            trellises. Runners spread connections for a shared site over
+            every trellis that exposes it. A site that two trellises expose
+            is an error unless both list it here.
           '';
         };
         exposeRoot = lib.mkOption {
@@ -87,10 +98,19 @@ in
       token = config.age.secrets.kudzu-cloudflare-env.path;
     in
     {
-      assertions = map (name: {
-        assertion = sites ? ${name};
-        message = "kudzu-trellis: expose names '${name}', which is not a caddy site";
-      }) cfg.expose;
+      assertions =
+        map (name: {
+          assertion = sites ? ${name};
+          message = "kudzu-trellis: expose names '${name}', which is not a caddy site";
+        }) cfg.expose
+        ++ map (name: {
+          assertion = lib.elem name cfg.expose;
+          message = "kudzu-trellis: shared names '${name}', which is not in expose";
+        }) cfg.shared
+        ++ map (message: {
+          assertion = false;
+          inherit message;
+        }) flake.config.helpers.kudzuUnsharedSites;
 
       # `deploy` comes in as root with the kudzu deploy key, and only over the
       # tailnet. the server bundle lets no one be root otherwise

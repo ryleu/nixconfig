@@ -1,16 +1,44 @@
 # fills in a runner's router, reporter, kudzu.local page and dns server from
 # the rest of the flake: every host that plugs in kudzu-trellis is somewhere
 # this runner routes to
-{ config, lib, ... }:
+flake@{ config, lib, ... }:
 let
   trellises = lib.mapAttrs (_: host: host.parts.kudzu-trellis) (
     lib.filterAttrs (_: host: host.parts.kudzu-trellis != null) config.hosts
+  );
+
+  # sites that more than one trellis exposes without every one of them
+  # marking the site as shared. two services that only happen to have the same
+  # name would otherwise be treated as one, with connections spread over both
+  unshared = lib.filterAttrs (_: at: lib.length at > 1 && lib.any (t: !t.shared) at) (
+    lib.groupBy (t: t.site) (
+      lib.concatLists (
+        lib.mapAttrsToList (
+          name: trellis:
+          map (site: {
+            inherit site;
+            trellis = name;
+            shared = lib.elem site trellis.shared;
+          }) trellis.expose
+        ) trellises
+      )
+    )
   );
 
   # a trellis's caddy sites as it ends up configured, for their descriptions
   sitesOf = name: config.flake.nixosConfigurations.${name}.config.parts.caddy.sites;
 in
 {
+  # runners and trellises both refuse to build while this has anything in it
+  helpers.kudzuUnsharedSites = lib.mapAttrsToList (
+    site: at:
+    "kudzu: ${
+      lib.concatMapStringsSep " and " (t: t.trellis) at
+    } each expose a site called '${site}'. if it is one service on several trellises, list it under `shared` on all of them (missing on ${
+      lib.concatMapStringsSep ", " (t: t.trellis) (lib.filter (t: !t.shared) at)
+    }). if not, rename one"
+  ) unshared;
+
   requires.kudzu = [
     "kudzu-router"
     "kudzu-reporter"
@@ -31,6 +59,7 @@ in
   flake.modules.nixos.kudzu =
     { config, ... }:
     let
+      inherit (flake.config.helpers) kudzuUnsharedSites;
       runner = config.networking.hostName;
       inherit (config.parts.kudzu) domain;
       inherit (config.services.kudzu) portal;
@@ -76,13 +105,18 @@ in
         }) (lib.filterAttrs (site: _: !(trellises ? ${site})) everywhere);
     in
     {
-      assertions = [
-        {
-          # its own name is the one thing only that trellis answers for
-          assertion = lib.all (name: lib.length everywhere.${name} == 1) (lib.attrNames trellises);
-          message = "kudzu: a trellis exposes a site that has the same name as a trellis (${lib.concatStringsSep ", " (lib.attrNames trellises)})";
-        }
-      ];
+      assertions =
+        map (message: {
+          assertion = false;
+          inherit message;
+        }) kudzuUnsharedSites
+        ++ [
+          {
+            # its own name is the one thing only that trellis answers for
+            assertion = lib.all (name: lib.length everywhere.${name} == 1) (lib.attrNames trellises);
+            message = "kudzu: a trellis exposes a site that has the same name as a trellis (${lib.concatStringsSep ", " (lib.attrNames trellises)})";
+          }
+        ];
 
       services.kudzu = {
         router = {
