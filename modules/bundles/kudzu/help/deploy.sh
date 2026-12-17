@@ -4,9 +4,13 @@
 #
 #   ./deploy.sh [domain]
 #
+# run by hand from a dev machine when worker.js changes. obelisk's own token
+# is dns only and cannot do this
+#
 # needs curl and jq, a cloudflare api token in ~/.config/cloudflare/token that
-# can edit the zone's dns, workers scripts and workers routes, and the account
-# id in ~/.config/cloudflare/id
+# can edit the zone's dns (Zone > DNS > Edit), workers scripts (Account >
+# Workers Scripts > Edit) and workers routes (Zone > Workers Routes > Edit),
+# and the account id in ~/.config/cloudflare/id
 set -euo pipefail
 
 domain=${1:-holymike.com}
