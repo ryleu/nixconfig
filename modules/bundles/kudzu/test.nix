@@ -33,6 +33,7 @@ in
                   domain = "kudzu.test";
                   boxes = [ "box" ];
                   tls = "issuer internal";
+                  shortNames = true;
                   root = "localhost:8000";
                   sites = {
                     app.upstream = "localhost:8000";
@@ -57,6 +58,18 @@ in
                 };
               };
 
+              # the lan's own resolver, which the box passes other names to.
+              # the box's default route points here
+              services.dnsmasq = {
+                enable = true;
+                resolveLocalQueries = false;
+                settings = {
+                  no-resolv = true;
+                  address = "/printer.lan/10.9.8.7";
+                };
+              };
+              networking.firewall.allowedUDPPorts = [ 53 ];
+
               # the service behind the sites
               services.caddy.virtualHosts."http://:8000".extraConfig = ''
                 respond "hello from app at {path}"
@@ -79,6 +92,7 @@ in
                 parts.kudzu-router
                 parts.kudzu-reporter
                 parts.kudzu-portal
+                parts.kudzu-dns
               ];
 
               environment.systemPackages = [ pkgs.openssl ];
@@ -97,6 +111,8 @@ in
                     "pathed.box.kudzu.test" = "${server}:443";
                     "server.box.kudzu.test" = "${server}:443";
                     "kudzu.local" = "127.0.0.1:8443";
+                    "app.kudzu.test" = "${server}:443";
+                    "kudzu-check.kudzu.test" = "${server}:443";
                   };
                 };
                 reporter = {
@@ -104,13 +120,24 @@ in
                   domain = "kudzu.test";
                   updaters = [ "http://${server}:8377" ];
                 };
+                dns = {
+                  enable = true;
+                  names = [
+                    "app.kudzu.test"
+                    "kudzu-check.kudzu.test"
+                  ];
+                  # nothing in the test answers these
+                  fallback = [ ];
+                };
                 portal = {
                   enable = true;
                   domain = "kudzu.test";
+                  dnsCheckUrl = "https://kudzu-check.kudzu.test/";
                   sites = [
                     {
                       name = "app";
                       url = "https://app.box.kudzu.test/";
+                      shortUrl = "https://app.kudzu.test/";
                       description = "An <app> for testing";
                     }
                   ];
@@ -119,12 +146,17 @@ in
             };
 
           # finds kudzu.local the way a laptop or phone would
-          client = {
-            services.avahi = {
-              enable = true;
-              nssmdns4 = true;
+          client =
+            { nodes, pkgs, ... }:
+            {
+              services.avahi = {
+                enable = true;
+                nssmdns4 = true;
+              };
+              # a device that was told to use the box for dns
+              networking.nameservers = [ nodes.box.networking.primaryIPAddress ];
+              environment.systemPackages = [ pkgs.dig ];
             };
-          };
         };
 
         testScript =
@@ -215,6 +247,35 @@ in
             with subtest("any other name on port 80 still redirects"):
                 out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://${box}/")
                 assert out == "301", out
+
+            with subtest("the box answers the short names with itself"):
+                box.wait_for_unit("dnsmasq.service")
+                out = client.wait_until_succeeds("dig +short +time=2 +tries=1 A app.kudzu.test @${box} | grep .")
+                assert out.strip() == "${box}", out
+
+            with subtest("the box passes other names to the lan's resolver"):
+                out = client.succeed("dig +short +time=2 +tries=1 A printer.lan @${box}")
+                assert out.strip() == "10.9.8.7", out
+
+            with subtest("the box tells firefox to use the network's dns"):
+                out = client.succeed("dig +time=2 +tries=1 A use-application-dns.net @${box}")
+                assert "status: NXDOMAIN" in out, out
+
+            with subtest("a device that uses the box for dns reaches a site by its short name"):
+                out = client.succeed("curl -sS -k --max-time 10 https://app.kudzu.test/short")
+                assert "hello from app at /short" in out, out
+
+            with subtest("the page's dns check answers on such a device, for any origin"):
+                out = client.succeed("curl -sS -k -i --max-time 10 https://kudzu-check.kudzu.test/")
+                assert "kudzu-dns-ok" in out, out
+                assert "access-control-allow-origin: *" in out.lower(), out
+
+            with subtest("the page carries the short links and how to check for them"):
+                out = client.succeed("curl -sS --max-time 10 http://kudzu.local/")
+                assert 'data-short="https://app.kudzu.test/"' in out, out
+                assert 'const check = "https://kudzu-check.kudzu.test/";' in out, out
+                out = client.succeed("curl -sS --max-time 10 http://kudzu.local/status.json")
+                assert '"dns":false' in out, out
 
             with subtest("a machine that is not a box cannot report"):
                 out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"192.168.1.9\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")

@@ -15,6 +15,7 @@ in
     "kudzu-router"
     "kudzu-reporter"
     "kudzu-portal"
+    "kudzu-dns"
   ];
 
   settings.kudzu =
@@ -40,11 +41,18 @@ in
           map (site: {
             inherit site;
             to = "${server.address}:443";
+            short = server.shortNames;
           }) ([ name ] ++ server.expose)
         ) servers
       );
 
       url = site: "https://${site}.${box}.${domain}/";
+      shortUrl = site: "https://${site}.${domain}/";
+
+      # the same names with no box in them, for a lan that uses this box as
+      # its dns server. only from servers that serve them
+      shortNames = lib.filter (n: n.short) names;
+      checkName = "kudzu-check";
 
       # what the kudzu.local page lists: each server's front page if it
       # shares one, then its sites
@@ -54,11 +62,13 @@ in
           lib.optional server.exposeRoot {
             inherit name;
             url = url name;
+            shortUrl = if server.shortNames then shortUrl name else null;
             description = "Front page";
           }
           ++ map (site: {
             name = site;
             url = url site;
+            shortUrl = if server.shortNames then shortUrl site else null;
             inherit ((sitesOf name).${site}) description;
           }) server.expose
         ) servers
@@ -77,11 +87,18 @@ in
       services.kudzu = {
         router = {
           enable = servers != { };
-          routes = lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${box}.${domain}" n.to) names) // {
-            # the one name the box answers itself
-            "${config.services.kudzu.portal.name}.local" =
-              "127.0.0.1:${toString config.services.kudzu.portal.httpsPort}";
-          };
+          routes =
+            lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${box}.${domain}" n.to) names)
+            // lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${domain}" n.to) shortNames)
+            # every server answers the check name. the first one will do
+            // lib.optionalAttrs (shortNames != [ ]) {
+              "${checkName}.${domain}" = (lib.head shortNames).to;
+            }
+            // {
+              # the one name the box answers itself
+              "${config.services.kudzu.portal.name}.local" =
+                "127.0.0.1:${toString config.services.kudzu.portal.httpsPort}";
+            };
         };
         reporter = {
           enable = servers != { };
@@ -94,6 +111,11 @@ in
           enable = servers != { };
           inherit domain;
           sites = listed;
+          dnsCheckUrl = if shortNames != [ ] then "https://${checkName}.${domain}/" else null;
+        };
+        dns = {
+          enable = shortNames != [ ];
+          names = map (n: "${n.site}.${domain}") shortNames ++ [ "${checkName}.${domain}" ];
         };
       };
     };

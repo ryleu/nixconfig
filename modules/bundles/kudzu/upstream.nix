@@ -46,6 +46,15 @@ in
           default = false;
           description = "Serve caddy's root (the homepage) at <host>.<box>.<domain>.";
         };
+        shortNames = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Also serve <site>.<domain>, for networks that use a box as their
+            dns server. Each name gets its own certificate, so it shows up in
+            public certificate logs.
+          '';
+        };
         updaterPort = lib.mkOption {
           type = lib.types.port;
           default = 8377;
@@ -90,6 +99,7 @@ in
           inherit boxes;
           inherit (cfg) domain;
           root = if cfg.exposeRoot then config.parts.caddy.root else null;
+          inherit (cfg) shortNames;
           sites = lib.genAttrs cfg.expose (
             name:
             let

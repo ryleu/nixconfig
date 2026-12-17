@@ -114,6 +114,7 @@
         <p class="dim">This network's box is <strong>${escape cfg.box}</strong>.</p>
 
         <p id="status" class="dim">Checking this network&hellip;</p>
+        <p id="setup" class="dim" hidden></p>
 
         <h2>Services</h2>
         ${
@@ -124,7 +125,9 @@
               <ul>
               ${lib.concatMapStrings (site: ''
                 <li>
-                  <a href="${escape site.url}">${escape site.name}</a>
+                  <a href="${escape site.url}"${
+                    lib.optionalString (site.shortUrl != null) " data-short=\"${escape site.shortUrl}\""
+                  }>${escape site.name}</a>
                   ${lib.optionalString (site.description != "") "<br>${escape site.description}"}
                   <br><span class="dim">${escape site.url}</span>
                 </li>
@@ -134,23 +137,62 @@
         }
 
         <script>
-          const says = {
+          const check = ${builtins.toJSON cfg.dnsCheckUrl};
+          const domain = ${builtins.toJSON cfg.domain};
+          const links = {
             ok: ["ok", "The links below work on this network."],
             stale: ["dim", "This box's address just changed. The links below should work again within a few minutes."],
-            blocked: ["bad", "This network's DNS is blocking the links below. Ask whoever runs the network to allow private addresses for ${escape cfg.domain} (DNS rebinding protection)."],
+            blocked: ["bad", "This network's DNS is blocking the links below."],
             unknown: ["dim", "This box could not check whether the links below work on this network."],
           };
-          fetch("/status.json", { cache: "no-store" })
-            .then((response) => response.json())
-            .then((status) => {
-              const [kind, text] = says[status.rebind] || says.unknown;
-              const box = document.getElementById("status");
-              box.className = kind;
-              box.textContent = text;
-            })
-            .catch(() => {
-              document.getElementById("status").textContent = "This box has not checked this network yet.";
-            });
+
+          // whether the device showing this page asks the box for names: only
+          // the box answers the check name with itself
+          async function usesBox() {
+            if (!check) return false;
+            try {
+              const response = await fetch(check, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+              return (await response.text()).startsWith("kudzu-dns-ok");
+            } catch {
+              return false;
+            }
+          }
+
+          async function show() {
+            const box = document.getElementById("status");
+            const setup = document.getElementById("setup");
+            const status = await fetch("/status.json", { cache: "no-store" })
+              .then((response) => response.json())
+              .catch(() => null);
+
+            if (await usesBox()) {
+              for (const link of document.querySelectorAll("a[data-short]")) {
+                link.href = link.dataset.short;
+                link.parentElement.querySelector("span").textContent = link.dataset.short;
+              }
+              box.className = "ok";
+              box.textContent = "This device uses this box for DNS, so the short names below work.";
+              return;
+            }
+
+            if (!status) {
+              box.textContent = "This box has not checked this network yet.";
+              return;
+            }
+            const [kind, text] = links[status.rebind] || links.unknown;
+            box.className = kind;
+            box.textContent = text;
+
+            if (!check) return;
+            setup.hidden = false;
+            setup.textContent = status.dns
+              ? "This network hands out this box as its DNS server, but this device is not using it. "
+                + "Private DNS, a VPN or iCloud Private Relay on the device will do that."
+              : "For short names like amp." + domain + ", set the DNS server to " + status.address
+                + ": on the router for every device here, or on this device alone. "
+                + "Give the box a fixed address on the router first.";
+          }
+          show();
         </script>
         </body>
         </html>
@@ -184,6 +226,11 @@
               options = {
                 name = lib.mkOption { type = lib.types.str; };
                 url = lib.mkOption { type = lib.types.str; };
+                shortUrl = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = "Where the same thing is on a device that uses the box for dns.";
+                };
                 description = lib.mkOption {
                   type = lib.types.str;
                   default = "";
@@ -196,6 +243,16 @@
           type = lib.types.path;
           default = "/run/kudzu/status.json";
           description = "What the page reads its status from. The reporter writes it.";
+        };
+        dnsCheckUrl = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "https://kudzu-check.holymike.com/";
+          description = ''
+            Something only a device that uses the box for dns can load. The
+            page offers the short names when it can, and says how to set dns
+            up when it cannot. Unset, the page leaves short names out.
+          '';
         };
         httpsPort = lib.mkOption {
           type = lib.types.port;

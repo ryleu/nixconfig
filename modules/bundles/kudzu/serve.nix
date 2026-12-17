@@ -49,6 +49,43 @@
           }
         '';
       };
+
+      # the same things at <site>.<domain>, for networks that use a box as
+      # their dns server. one certificate per name, not a wildcard for the
+      # whole domain
+      short =
+        name: body:
+        lib.nameValuePair "${name}.${cfg.domain}" {
+          logFormat = "output file ${config.services.caddy.logDir}/access-kudzu-short-${name}.log";
+          extraConfig = ''
+            tls {
+              ${cfg.tls}
+            }
+
+            ${body}
+          '';
+        };
+
+      shortSites =
+        lib.mapAttrsToList (
+          name: to:
+          short name ''
+            ${lib.optionalString (to.redirectTo != null) "redir / ${to.redirectTo}"}
+            reverse_proxy ${to.upstream}
+          ''
+        ) cfg.sites
+        ++ [
+          (short cfg.name (
+            if cfg.root != null then "reverse_proxy ${cfg.root}" else ''respond "kudzu: ${cfg.name}"''
+          ))
+          # the kudzu.local page loads this to see whether the device it is
+          # shown on uses a box for dns
+          (short cfg.checkName ''
+            header Access-Control-Allow-Origin *
+            header Cache-Control no-store
+            respond "kudzu-dns-ok"
+          '')
+        ];
     in
     {
       options.services.kudzu.serve = {
@@ -91,6 +128,16 @@
             }
           );
         };
+        shortNames = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Also answer <site>.<domain>, with no box in the name.";
+        };
+        checkName = lib.mkOption {
+          type = lib.types.str;
+          default = "kudzu-check";
+          description = "<checkName>.<domain> answers a fixed line, for telling whether a device uses a box for dns.";
+        };
         tls = lib.mkOption {
           type = lib.types.lines;
           default = ''
@@ -108,14 +155,14 @@
       config = lib.mkIf cfg.enable {
         assertions = [
           {
-            assertion = !(cfg.sites ? ${cfg.name});
+            assertion = !(cfg.sites ? ${cfg.name}) && !(cfg.sites ? ${cfg.checkName});
             message = "kudzu: the site '${cfg.name}' has the same name as the server, which is taken by the server itself";
           }
         ];
 
         services.caddy = {
           enable = true;
-          virtualHosts = lib.listToAttrs (map box cfg.boxes);
+          virtualHosts = lib.listToAttrs (map box cfg.boxes ++ lib.optionals cfg.shortNames shortSites);
         };
       };
     };

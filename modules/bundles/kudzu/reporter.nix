@@ -46,6 +46,12 @@
           rebind=unknown
           resolvers=$(networkctl status "$dev" --json=short 2>/dev/null \
             | jq -r '.DNS[]? | select(.ConfigSource == "DHCPv4") | .AddressString' || true)
+          # whether the lan's dhcp hands out this box as the dns server
+          handed=false
+          for resolver in $resolvers; do
+            [ "$resolver" != "$address" ] || handed=true
+          done
+
           for resolver in $resolvers; do
             answer=$(dig +short +time=2 +tries=1 A "probe.$box.$domain" "@$resolver" 2>/dev/null | tail -n1 || true)
             case "$answer" in
@@ -70,8 +76,8 @@
           # for the kudzu.local page. written whole, then moved into place
           status=${lib.escapeShellArg cfg.statusFile}
           jq -nc --arg box "$box" --arg address "$address" --arg rebind "$rebind" \
-            --argjson reported "$sent" --argjson checked "$(date +%s)" \
-            '{box: $box, address: $address, rebind: $rebind, reported: ($reported == 1), checked: $checked}' \
+            --argjson reported "$sent" --argjson checked "$(date +%s)" --argjson handed "$handed" \
+            '{box: $box, address: $address, rebind: $rebind, dns: $handed, reported: ($reported == 1), checked: $checked}' \
             > "$status.new"
           chmod 644 "$status.new"
           mv "$status.new" "$status"

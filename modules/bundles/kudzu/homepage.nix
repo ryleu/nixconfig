@@ -26,13 +26,25 @@ in
             }
           ) upstream.expose
         ) boxes
+        ++ lib.optionals upstream.shortNames (
+          map (
+            name:
+            lib.nameValuePair "${name} (kudzu)" {
+              href = "https://${name}.${upstream.domain}/";
+              inherit (sites.${name}) description icon;
+              group = "On a network with a box";
+            }
+          ) upstream.expose
+        )
       );
 
       # homepage refuses requests for a host it was not told about
       services.homepage-dashboard.allowedHosts = lib.mkIf upstream.exposeRoot (
         lib.mkForce (
           lib.concatStringsSep "," (
-            [ "${host}.${tailnet}" ] ++ map (box: "${host}.${box}.${upstream.domain}") boxes
+            [ "${host}.${tailnet}" ]
+            ++ map (box: "${host}.${box}.${upstream.domain}") boxes
+            ++ lib.optional upstream.shortNames "${host}.${upstream.domain}"
           )
         )
       );
