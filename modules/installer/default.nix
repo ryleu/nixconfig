@@ -18,7 +18,8 @@ let
         "main"
     );
 
-  hostNames = lib.attrNames config.hosts;
+  # only hosts with a disko layout can be installed from the ISO
+  hostNames = lib.attrNames (lib.filterAttrs (_: host: host.parts.disk != null) config.hosts);
 
   installer = inputs.nixpkgs.lib.nixosSystem {
     modules = [

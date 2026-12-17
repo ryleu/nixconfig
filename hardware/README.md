@@ -26,6 +26,9 @@ any moment in time. here's a list:
 - [`obelisk`](../modules/hosts/obelisk) (formerly `rectangle`)
   - custom build: AM4 platform, ryzen 5800X, rx7600xt
   - headless server
+- [`cairn`](../modules/hosts/cairn)
+  - Raspberry Pi 4B
+  - the development kudzu box
 - [`stela`](../modules/hosts/stela) (formerly `ethernet-port`)
   - Thinkpad P14 Gen 6 AMD
 
