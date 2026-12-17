@@ -21,6 +21,7 @@
           curl
           dig
           systemd
+          coreutils
         ];
         text = ''
           box=${lib.escapeShellArg cfg.box}
@@ -65,6 +66,15 @@
           done
 
           echo "$box is $address, rebind check: $rebind"
+
+          # for the kudzu.local page. written whole, then moved into place
+          status=${lib.escapeShellArg cfg.statusFile}
+          jq -nc --arg box "$box" --arg address "$address" --arg rebind "$rebind" \
+            --argjson reported "$sent" --argjson checked "$(date +%s)" \
+            '{box: $box, address: $address, rebind: $rebind, reported: ($reported == 1), checked: $checked}' \
+            > "$status.new"
+          chmod 644 "$status.new"
+          mv "$status.new" "$status"
           # not a failure: the box keeps routing without an updater, and a
           # failed unit here would fail a deploy. the updaters' /v1/status
           # shows when each box last got through
@@ -89,6 +99,11 @@
           example = [ "http://100.86.13.121:8377" ];
           description = "Every dns updater. A report counts when any one takes it.";
         };
+        statusFile = lib.mkOption {
+          type = lib.types.path;
+          default = "/run/kudzu/status.json";
+          description = "Where to leave the result of each report, for the kudzu.local page.";
+        };
         interval = lib.mkOption {
           type = lib.types.str;
           default = "1min";
@@ -106,6 +121,8 @@
             ExecStart = lib.getExe report;
           };
         };
+
+        systemd.tmpfiles.rules = [ "d ${dirOf cfg.statusFile} 0755 root root -" ];
 
         systemd.timers.kudzu-report = {
           wantedBy = [ "timers.target" ];

@@ -1,15 +1,20 @@
-# fills in the box's router and reporter from the rest of the flake: every
-# host that plugs in kudzu-upstream is somewhere this box routes to
+# fills in the box's router, reporter and kudzu.local page from the rest of
+# the flake: every host that plugs in kudzu-upstream is somewhere this box
+# routes to
 { config, lib, ... }:
 let
   servers = lib.mapAttrs (_: host: host.parts.kudzu-upstream) (
     lib.filterAttrs (_: host: host.parts.kudzu-upstream != null) config.hosts
   );
+
+  # a server's caddy sites as it ends up configured, for their descriptions
+  sitesOf = name: config.flake.nixosConfigurations.${name}.config.parts.caddy.sites;
 in
 {
   requires.kudzu = [
     "kudzu-router"
     "kudzu-reporter"
+    "kudzu-portal"
   ];
 
   settings.kudzu =
@@ -38,6 +43,26 @@ in
           }) ([ name ] ++ server.expose)
         ) servers
       );
+
+      url = site: "https://${site}.${box}.${domain}/";
+
+      # what the kudzu.local page lists: each server's front page if it
+      # shares one, then its sites
+      listed = lib.concatLists (
+        lib.mapAttrsToList (
+          name: server:
+          lib.optional server.exposeRoot {
+            inherit name;
+            url = url name;
+            description = "Front page";
+          }
+          ++ map (site: {
+            name = site;
+            url = url site;
+            inherit ((sitesOf name).${site}) description;
+          }) server.expose
+        ) servers
+      );
     in
     {
       assertions = [
@@ -60,6 +85,11 @@ in
           updaters = lib.mapAttrsToList (
             _: server: "http://${server.address}:${toString server.updaterPort}"
           ) servers;
+        };
+        portal = {
+          enable = servers != { };
+          inherit domain;
+          sites = listed;
         };
       };
     };

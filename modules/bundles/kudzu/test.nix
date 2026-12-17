@@ -78,6 +78,7 @@ in
               imports = [
                 parts.kudzu-router
                 parts.kudzu-reporter
+                parts.kudzu-portal
               ];
 
               # the reporter reads its lan address off the default route
@@ -100,10 +101,27 @@ in
                   domain = "kudzu.test";
                   updaters = [ "http://${server}:8377" ];
                 };
+                portal = {
+                  enable = true;
+                  domain = "kudzu.test";
+                  sites = [
+                    {
+                      name = "app";
+                      url = "https://app.box.kudzu.test/";
+                      description = "An <app> for testing";
+                    }
+                  ];
+                };
               };
             };
 
-          client = { };
+          # finds kudzu.local the way a laptop or phone would
+          client = {
+            services.avahi = {
+              enable = true;
+              nssmdns4 = true;
+            };
+          };
         };
 
         testScript =
@@ -161,6 +179,23 @@ in
                 box.succeed("systemctl start kudzu-report.service")
                 out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records'")
                 assert out.count('"id"') == 1, out
+
+            with subtest("kudzu.local lists the box's services"):
+                box.wait_for_unit("kudzu-publish.service")
+                out = client.wait_until_succeeds("curl -sS --max-time 10 http://kudzu.local/")
+                assert 'href="https://app.box.kudzu.test/"' in out, out
+                assert "An &lt;app&gt; for testing" in out, out
+                assert "<strong>box</strong>" in out, out
+
+            with subtest("kudzu.local says what the box last found"):
+                out = client.succeed("curl -sS --max-time 10 http://kudzu.local/status.json")
+                assert '"address":"${box}"' in out, out
+                assert '"reported":true' in out, out
+                assert '"rebind":"unknown"' in out, out
+
+            with subtest("any other name on port 80 still redirects"):
+                out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://${box}/")
+                assert out == "301", out
 
             with subtest("a machine that is not a box cannot report"):
                 out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"192.168.1.9\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
