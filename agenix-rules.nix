@@ -28,5 +28,6 @@ in
   "secrets/ryleu-syncthing-key-stela.age".publicKeys = ryleu ++ trusted;
   "secrets/ryleu-syncthing-password.age".publicKeys = ryleu ++ trusted;
   "secrets/obelisk-amp-env.age".publicKeys = ryleu ++ trusted ++ [ obelisk ];
+  "secrets/kudzu-cloudflare-env.age".publicKeys = ryleu ++ trusted ++ [ obelisk ];
   "secrets/wyleu-id_ed25519-key.age".publicKeys = wyleu ++ trusted;
 }

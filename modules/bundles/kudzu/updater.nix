@@ -1,0 +1,82 @@
+# the dns updater. takes lan addresses from boxes over the tailnet and keeps
+# each box's wildcard record in cloudflare on it. holds no state, so it can
+# run on more than one server
+#
+# a plain nixos module with its own options. kudzu-upstream fills them in
+{
+  flake.modules.nixos.kudzu-updater =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.services.kudzu.updater;
+    in
+    {
+      options.services.kudzu.updater = {
+        enable = lib.mkEnableOption "the kudzu dns updater";
+        domain = lib.mkOption {
+          type = lib.types.str;
+          description = "The cloudflare zone box hostnames are under.";
+        };
+        boxes = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          description = "Tailnet machine names allowed to report. Each owns *.<name>.<domain>.";
+        };
+        port = lib.mkOption {
+          type = lib.types.port;
+          default = 8377;
+          description = "Port to listen on.";
+        };
+        interface = lib.mkOption {
+          type = lib.types.str;
+          default = "tailscale0";
+          description = "The only interface the port is opened on.";
+        };
+        environmentFile = lib.mkOption {
+          type = lib.types.path;
+          description = "File that sets CLOUDFLARE_API_TOKEN, a token that can edit the zone's dns.";
+        };
+        apiBase = lib.mkOption {
+          type = lib.types.str;
+          default = "https://api.cloudflare.com/client/v4";
+          description = "Cloudflare api to talk to. Tests point this at a fake.";
+        };
+        tailscale = lib.mkOption {
+          type = lib.types.package;
+          default = config.services.tailscale.package;
+          defaultText = lib.literalExpression "config.services.tailscale.package";
+          description = "Provides `tailscale whois`, which says which box is reporting.";
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        systemd.services.kudzu-updater = {
+          description = "Kudzu DNS updater";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "network-online.target" ];
+          wants = [ "network-online.target" ];
+          path = [ cfg.tailscale ];
+          environment = {
+            KUDZU_API_BASE = cfg.apiBase;
+            KUDZU_DOMAIN = cfg.domain;
+            KUDZU_BOXES = lib.concatStringsSep " " cfg.boxes;
+            KUDZU_PORT = toString cfg.port;
+          };
+          serviceConfig = {
+            ExecStart = "${lib.getExe pkgs.python3} ${./updater.py}";
+            EnvironmentFile = cfg.environmentFile;
+            Restart = "on-failure";
+            RestartSec = 5;
+            DynamicUser = true;
+            ProtectHome = true;
+            PrivateTmp = true;
+          };
+        };
+
+        networking.firewall.interfaces.${cfg.interface}.allowedTCPPorts = [ cfg.port ];
+      };
+    };
+}

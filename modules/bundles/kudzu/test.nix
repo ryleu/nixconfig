@@ -1,0 +1,174 @@
+# a client, a box and a server in vms, on one network:
+#
+#   nix build .#checks.x86_64-linux.kudzu -L
+#
+# stands in for the real thing with caddy's internal ca for certificates, a
+# fake cloudflare api and a fake `tailscale whois`
+{ config, ... }:
+let
+  parts = config.flake.modules.nixos;
+in
+{
+  perSystem =
+    { pkgs, ... }:
+    {
+      checks.kudzu = pkgs.testers.runNixOSTest {
+        name = "kudzu";
+
+        nodes = {
+          server =
+            { nodes, pkgs, ... }:
+            {
+              imports = [
+                parts.kudzu-serve
+                parts.kudzu-updater
+              ];
+
+              networking.firewall.allowedTCPPorts = [ 443 ];
+
+              services.kudzu = {
+                serve = {
+                  enable = true;
+                  name = "server";
+                  domain = "kudzu.test";
+                  boxes = [ "box" ];
+                  tls = "issuer internal";
+                  sites = {
+                    app.upstream = "localhost:8000";
+                    pathed = {
+                      upstream = "localhost:8000";
+                      redirectTo = "/_/pathed/";
+                    };
+                  };
+                };
+                updater = {
+                  enable = true;
+                  domain = "kudzu.test";
+                  boxes = [ "box" ];
+                  interface = "eth1";
+                  environmentFile = pkgs.writeText "token" "CLOUDFLARE_API_TOKEN=not-a-real-token";
+                  apiBase = "http://127.0.0.1:9000";
+                  # only the box's address is a tailnet machine called box
+                  tailscale = pkgs.writeShellScriptBin "tailscale" ''
+                    [ "$3" = ${nodes.box.networking.primaryIPAddress} ] || exit 1
+                    echo '{"Node": {"Name": "box.example.ts.net."}}'
+                  '';
+                };
+              };
+
+              # the service behind the sites
+              services.caddy.virtualHosts."http://:8000".extraConfig = ''
+                respond "hello from app at {path}"
+              '';
+
+              systemd.services.fake-cloudflare = {
+                wantedBy = [ "multi-user.target" ];
+                before = [ "kudzu-updater.service" ];
+                serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${./fake-cloudflare.py} 9000";
+              };
+            };
+
+          box =
+            { nodes, ... }:
+            let
+              server = nodes.server.networking.primaryIPAddress;
+            in
+            {
+              imports = [
+                parts.kudzu-router
+                parts.kudzu-reporter
+              ];
+
+              # the reporter reads its lan address off the default route
+              networking.defaultGateway = {
+                address = server;
+                interface = "eth1";
+              };
+
+              services.kudzu = {
+                router = {
+                  enable = true;
+                  routes = {
+                    "app.box.kudzu.test" = "${server}:443";
+                    "pathed.box.kudzu.test" = "${server}:443";
+                    "server.box.kudzu.test" = "${server}:443";
+                  };
+                };
+                reporter = {
+                  enable = true;
+                  domain = "kudzu.test";
+                  updaters = [ "http://${server}:8377" ];
+                };
+              };
+            };
+
+          client = { };
+        };
+
+        testScript =
+          { nodes, ... }:
+          let
+            box = nodes.box.networking.primaryIPAddress;
+            # every name resolves to the box, as the wildcard record would
+            curl =
+              name:
+              "curl -sS -k --max-time 10 --resolve ${name}.box.kudzu.test:443:${box} --resolve ${name}.box.kudzu.test:80:${box}";
+          in
+          ''
+            start_all()
+            server.wait_for_unit("caddy.service")
+            server.wait_for_unit("kudzu-updater.service")
+            server.wait_for_open_port(443)
+            box.wait_for_unit("nginx.service")
+            box.wait_for_open_port(443)
+            client.wait_for_unit("multi-user.target")
+
+            with subtest("a site is reached through the box by hostname"):
+                out = client.wait_until_succeeds("${curl "app"} https://app.box.kudzu.test/x")
+                assert "hello from app at /x" in out, out
+
+            with subtest("the server's own name answers with a status line"):
+                out = client.succeed("${curl "server"} https://server.box.kudzu.test/")
+                assert "kudzu: server via box" in out, out
+
+            with subtest("a site that needs its path is sent there"):
+                out = client.succeed("${curl "pathed"} -o /dev/null -w '%{http_code} %{redirect_url}' https://pathed.box.kudzu.test/")
+                assert out == "302 https://pathed.box.kudzu.test/_/pathed/", out
+
+            with subtest("the box does not hold the certificate"):
+                # caddy's internal ca signed what the client sees
+                out = client.succeed("${curl "app"} -v https://app.box.kudzu.test/ 2>&1")
+                assert "Caddy Local Authority" in out, out
+                box.fail("find / -xdev \\( -name '*.key' -o -name '*.pem' \\) -path '*kudzu*' | grep .")
+
+            with subtest("a name that is not routed is dropped"):
+                client.fail("${curl "nope"} https://nope.box.kudzu.test/")
+
+            with subtest("plain http redirects to https"):
+                out = client.succeed("${curl "app"} -o /dev/null -w '%{http_code} %{redirect_url}' http://app.box.kudzu.test/y")
+                assert out == "301 https://app.box.kudzu.test/y", out
+
+            with subtest("the box's report sets its dns record"):
+                box.succeed("systemctl start kudzu-report.service")
+                out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records?name=*.box.kudzu.test'")
+                assert '"content": "${box}"' in out, out
+                assert '"proxied": false' in out, out
+                out = server.succeed("curl -sS http://127.0.0.1:8377/v1/status")
+                assert '"address": "${box}"' in out, out
+
+            with subtest("a second report changes nothing"):
+                box.succeed("systemctl start kudzu-report.service")
+                out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records'")
+                assert out.count('"id"') == 1, out
+
+            with subtest("a machine that is not a box cannot report"):
+                out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"192.168.1.9\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
+                assert out == "403", out
+
+            with subtest("a public address is refused"):
+                out = box.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"8.8.8.8\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
+                assert out == "400", out
+          '';
+      };
+    };
+}

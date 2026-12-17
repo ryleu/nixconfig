@@ -1,0 +1,120 @@
+# the box tells the dns updaters which lan address it has, and whether the
+# lan's own resolver will hand that address back for the box's name
+#
+# a plain nixos module with its own options. the kudzu bundle fills them in
+{
+  flake.modules.nixos.kudzu-reporter =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.services.kudzu.reporter;
+
+      report = pkgs.writeShellApplication {
+        name = "kudzu-report";
+        runtimeInputs = with pkgs; [
+          iproute2
+          jq
+          curl
+          dig
+          gnused
+        ];
+        text = ''
+          box=${lib.escapeShellArg cfg.box}
+          domain=${lib.escapeShellArg cfg.domain}
+          updaters=(${lib.escapeShellArgs cfg.updaters})
+
+          # the lan address is the one the default route leaves from
+          route=$(ip -4 -j route get 1.1.1.1 2>/dev/null || echo '[]')
+          dev=$(jq -r '.[0].dev // empty' <<<"$route")
+          address=$(jq -r '.[0].prefsrc // empty' <<<"$route")
+          if [ -z "$address" ] || [ "$dev" = tailscale0 ]; then
+            echo "no lan address yet"
+            exit 0
+          fi
+
+          # ask the resolver the lan's dhcp handed out for the box's own name.
+          #   ok       it answers with this address
+          #   stale    it answers with another private address (dns is behind)
+          #   blocked  it answers with nothing or something public, which is
+          #            what dns rebinding protection looks like
+          #   unknown  dhcp named no resolver
+          rebind=unknown
+          lease=/run/systemd/netif/leases/$(cat "/sys/class/net/$dev/ifindex")
+          resolvers=$(sed -n 's/^DNS=//p' "$lease" 2>/dev/null || true)
+          for resolver in $resolvers; do
+            answer=$(dig +short +time=2 +tries=1 A "probe.$box.$domain" "@$resolver" 2>/dev/null | tail -n1 || true)
+            case "$answer" in
+              "$address") rebind=ok ;;
+              10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) rebind=stale ;;
+              *) rebind=blocked ;;
+            esac
+            break
+          done
+
+          body=$(jq -nc --arg address "$address" --arg rebind "$rebind" '{address: $address, rebind: $rebind}')
+          sent=0
+          for updater in "''${updaters[@]}"; do
+            if curl -fsS -m 10 -X POST -H 'Content-Type: application/json' -d "$body" "$updater/v1/report"; then
+              echo
+              sent=1
+            fi
+          done
+
+          echo "$box is $address, rebind check: $rebind"
+          # not a failure: the box keeps routing without an updater, and a
+          # failed unit here would fail a deploy. the updaters' /v1/status
+          # shows when each box last got through
+          [ "$sent" = 1 ] || echo "warning: no updater took the report" >&2
+        '';
+      };
+    in
+    {
+      options.services.kudzu.reporter = {
+        enable = lib.mkEnableOption "reporting the box's lan address";
+        box = lib.mkOption {
+          type = lib.types.str;
+          default = config.networking.hostName;
+          description = "This box's name, as it appears in its hostnames.";
+        };
+        domain = lib.mkOption {
+          type = lib.types.str;
+          description = "Domain the box's hostnames are under.";
+        };
+        updaters = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          example = [ "http://100.86.13.121:8377" ];
+          description = "Every dns updater. A report counts when any one takes it.";
+        };
+        interval = lib.mkOption {
+          type = lib.types.str;
+          default = "1min";
+          description = "How often to report.";
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        systemd.services.kudzu-report = {
+          description = "Report this box's lan address";
+          after = [ "network-online.target" ];
+          wants = [ "network-online.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = lib.getExe report;
+          };
+        };
+
+        systemd.timers.kudzu-report = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "20s";
+            OnUnitActiveSec = cfg.interval;
+            AccuracySec = "5s";
+          };
+        };
+      };
+    };
+}

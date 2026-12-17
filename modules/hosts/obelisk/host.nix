@@ -14,6 +14,9 @@
       };
       disk.encrypted = true;
 
+      # kudzu boxes route here. `expose` lists the caddy sites they may reach
+      kudzu-upstream.address = "100.86.13.121";
+
       amp = {
         lanPorts = [
           {
