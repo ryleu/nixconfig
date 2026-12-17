@@ -20,7 +20,7 @@
           jq
           curl
           dig
-          gnused
+          systemd
         ];
         text = ''
           box=${lib.escapeShellArg cfg.box}
@@ -43,8 +43,8 @@
           #            what dns rebinding protection looks like
           #   unknown  dhcp named no resolver
           rebind=unknown
-          lease=/run/systemd/netif/leases/$(cat "/sys/class/net/$dev/ifindex")
-          resolvers=$(sed -n 's/^DNS=//p' "$lease" 2>/dev/null || true)
+          resolvers=$(networkctl status "$dev" --json=short 2>/dev/null \
+            | jq -r '.DNS[]? | select(.ConfigSource == "DHCPv4") | .AddressString' || true)
           for resolver in $resolvers; do
             answer=$(dig +short +time=2 +tries=1 A "probe.$box.$domain" "@$resolver" 2>/dev/null | tail -n1 || true)
             case "$answer" in
