@@ -55,6 +55,16 @@ in
             public certificate logs.
           '';
         };
+        email = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          description = ''
+            Contact address caddy gives the certificate authorities. With one
+            set, caddy can fall back to zerossl when let's encrypt is down.
+            Without one it only has let's encrypt, and gives up on a name
+            until it is restarted if that fails twice.
+          '';
+        };
         updaterPort = lib.mkOption {
           type = lib.types.port;
           default = 8377;
@@ -91,6 +101,7 @@ in
           hash = "sha256-QSiwKqKvSxhksWBF4/MlBOpyXba5xOQ2sRwA0R7399E=";
         };
         environmentFile = token;
+        email = lib.mkIf (cfg.email != null) cfg.email;
       };
 
       services.kudzu = {
@@ -100,6 +111,26 @@ in
           inherit (cfg) domain;
           root = if cfg.exposeRoot then config.parts.caddy.root else null;
           inherit (cfg) shortNames;
+          # let's encrypt first. with a contact address, zerossl when that
+          # fails. caddy only tries the second if both are spelled out
+          tls =
+            let
+              challenge = ''
+                dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+                resolvers 1.1.1.1
+              '';
+            in
+            ''
+              issuer acme {
+                ${challenge}
+              }
+            ''
+            + lib.optionalString (cfg.email != null) ''
+              issuer acme {
+                dir https://acme.zerossl.com/v2/DV90
+                ${challenge}
+              }
+            '';
           sites = lib.genAttrs cfg.expose (
             name:
             let

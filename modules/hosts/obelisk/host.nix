@@ -19,6 +19,7 @@
         address = "100.86.13.121";
         expose = [ "amp" ];
         exposeRoot = true;
+        email = "riley@ryleu.me";
       };
 
       amp = {

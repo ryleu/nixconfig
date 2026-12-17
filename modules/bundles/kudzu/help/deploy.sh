@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# puts the help page in front of every name under the domain that has no dns
+# record of its own. safe to run again.
+#
+#   ./deploy.sh [domain]
+#
+# needs curl and jq, a cloudflare api token in ~/.config/cloudflare/token that
+# can edit the zone's dns, workers scripts and workers routes, and the account
+# id in ~/.config/cloudflare/id
+set -euo pipefail
+
+domain=${1:-holymike.com}
+script=kudzu-help
+here=$(dirname "$(readlink -f "$0")")
+token=$(cat ~/.config/cloudflare/token)
+account=$(cat ~/.config/cloudflare/id)
+api=https://api.cloudflare.com/client/v4
+
+cf() {
+  local out
+  out=$(curl -sS -m 30 -H "Authorization: Bearer $token" "$@")
+  if [ "$(jq -r .success <<<"$out")" != true ]; then
+    echo "cloudflare said no: $(jq -c .errors <<<"$out")" >&2
+    return 1
+  fi
+  jq -c .result <<<"$out"
+}
+json() { cf -H "Content-Type: application/json" "$@"; }
+
+zone=$(cf "$api/zones?name=$domain" | jq -r '.[0].id')
+
+echo "uploading the worker"
+cf -X PUT "$api/accounts/$account/workers/scripts/$script" \
+  -F 'metadata={"main_module":"worker.js","compatibility_date":"2026-01-01"};type=application/json' \
+  -F "worker.js=@$here/worker.js;type=application/javascript+module" >/dev/null
+
+# the wildcard has to go through cloudflare for the worker to see it. 100::
+# is the usual stand-in for "there is no server behind this"
+wildcard='{"type":"AAAA","name":"*.'$domain'","content":"100::","proxied":true,"ttl":1,"comment":"kudzu: help page for names not reached through a box"}'
+current=$(cf "$api/zones/$zone/dns_records?name=%2A.$domain")
+if [ "$(jq -r 'length' <<<"$current")" = 1 ] \
+  && [ "$(jq -r '.[0] | "\(.type) \(.content) \(.proxied)"' <<<"$current")" = "AAAA 100:: true" ]; then
+  echo "the wildcard record is already in place"
+else
+  for id in $(jq -r '.[].id' <<<"$current"); do
+    echo "removing the old wildcard record: $(jq -r --arg id "$id" '.[] | select(.id == $id) | "\(.type) \(.content)"' <<<"$current")"
+    cf -X DELETE "$api/zones/$zone/dns_records/$id" >/dev/null
+  done
+  echo "adding the wildcard record"
+  json -X POST "$api/zones/$zone/dns_records" --data "$wildcard" >/dev/null
+fi
+
+# the worker takes every name under the domain, except names that have their
+# own record going through cloudflare. those keep doing what they did
+routes=$(cf "$api/zones/$zone/workers/routes")
+route() {
+  local pattern=$1 body=$2
+  if jq -e --arg p "$pattern" 'any(.[]; .pattern == $p)' <<<"$routes" >/dev/null; then
+    return
+  fi
+  echo "adding the route $pattern"
+  json -X POST "$api/zones/$zone/workers/routes" --data "$body" >/dev/null
+}
+route "*.$domain/*" '{"pattern":"*.'$domain'/*","script":"'$script'"}'
+for name in $(cf "$api/zones/$zone/dns_records?per_page=500" \
+  | jq -r --arg w "*.$domain" --arg d "$domain" '.[] | select(.proxied and .name != $w and .name != $d) | .name' | sort -u); do
+  route "$name/*" '{"pattern":"'$name'/*"}'
+done
+
+echo "done. try https://anything.$domain/"
