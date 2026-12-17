@@ -2,6 +2,11 @@
 # box serves and says whether its links work on this network. plain http and
 # easy to spoof on a lan, so it is a signpost only: it never asks for a login
 #
+# browsers and phones that insist on https get the same page with a
+# certificate the box signs for itself. nobody can hold a trusted one for a
+# .local name, so that is a warning to click through, which beats a dead
+# connection. the key is worth nothing to a thief: no device trusts it
+#
 # the publisher is wizardwatch's, from their kudzu branch
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in
@@ -53,6 +58,32 @@
             sleep 2
           done
           echo "$name is no longer published, is another box using it?"
+        '';
+      };
+
+      stateDir = "/var/lib/kudzu-portal";
+
+      # makes the certificate on first start and again shortly before it runs
+      # out. 820 days, since apple refuses anything longer than 825
+      certificate = pkgs.writeShellApplication {
+        name = "kudzu-portal-certificate";
+        runtimeInputs = [ pkgs.openssl ];
+        text = ''
+          cd ${stateDir}
+          if [ -s cert.pem ] && [ -s key.pem ] \
+            && openssl x509 -in cert.pem -noout -checkend $((30 * 24 * 3600)) >/dev/null \
+            && openssl x509 -in cert.pem -noout -checkhost ${lib.escapeShellArg host} | grep -q "does match"; then
+            exit 0
+          fi
+          umask 077
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+            -days 820 -subj ${lib.escapeShellArg "/CN=${host}"} \
+            -addext ${lib.escapeShellArg "subjectAltName=DNS:${host}"} \
+            -addext "extendedKeyUsage=serverAuth" \
+            -keyout key.pem.new -out cert.pem.new
+          mv key.pem.new key.pem
+          mv cert.pem.new cert.pem
+          echo "made a certificate for ${host}"
         '';
       };
 
@@ -166,6 +197,14 @@
           default = "/run/kudzu/status.json";
           description = "What the page reads its status from. The reporter writes it.";
         };
+        httpsPort = lib.mkOption {
+          type = lib.types.port;
+          default = 8443;
+          description = ''
+            Local port the page answers https on, with the box's own
+            certificate. The hostname router sends <name>.local here.
+          '';
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -180,6 +219,25 @@
           enable = true;
           virtualHosts.${host} = {
             root = page;
+            # http for everyone, and https behind the hostname router
+            listen = [
+              {
+                addr = "0.0.0.0";
+                port = 80;
+              }
+              {
+                addr = "[::]";
+                port = 80;
+              }
+              {
+                addr = "127.0.0.1";
+                port = cfg.httpsPort;
+                ssl = true;
+              }
+            ];
+            addSSL = true;
+            sslCertificate = "${stateDir}/cert.pem";
+            sslCertificateKey = "${stateDir}/key.pem";
             locations."= /status.json" = {
               alias = cfg.statusFile;
               extraConfig = ''
@@ -203,6 +261,23 @@
         };
 
         systemd.services = {
+          kudzu-portal-certificate = {
+            description = "Certificate for https://${host}";
+            wantedBy = [ "multi-user.target" ];
+            before = [ "nginx.service" ];
+            requiredBy = [ "nginx.service" ];
+            # each start checks whether the certificate is about to run out
+            startAt = "weekly";
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = lib.getExe certificate;
+              User = config.services.nginx.user;
+              Group = config.services.nginx.group;
+              StateDirectory = "kudzu-portal";
+              StateDirectoryMode = "0700";
+            };
+          };
+
           # stays down after a crash otherwise, and the name with it
           avahi-daemon.serviceConfig = {
             Restart = "always";

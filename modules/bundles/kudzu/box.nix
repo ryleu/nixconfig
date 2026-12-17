@@ -77,7 +77,11 @@ in
       services.kudzu = {
         router = {
           enable = servers != { };
-          routes = lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${box}.${domain}" n.to) names);
+          routes = lib.listToAttrs (map (n: lib.nameValuePair "${n.site}.${box}.${domain}" n.to) names) // {
+            # the one name the box answers itself
+            "${config.services.kudzu.portal.name}.local" =
+              "127.0.0.1:${toString config.services.kudzu.portal.httpsPort}";
+          };
         };
         reporter = {
           enable = servers != { };

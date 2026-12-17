@@ -70,7 +70,7 @@ in
             };
 
           box =
-            { nodes, ... }:
+            { nodes, pkgs, ... }:
             let
               server = nodes.server.networking.primaryIPAddress;
             in
@@ -80,6 +80,8 @@ in
                 parts.kudzu-reporter
                 parts.kudzu-portal
               ];
+
+              environment.systemPackages = [ pkgs.openssl ];
 
               # the reporter reads its lan address off the default route
               networking.defaultGateway = {
@@ -94,6 +96,7 @@ in
                     "app.box.kudzu.test" = "${server}:443";
                     "pathed.box.kudzu.test" = "${server}:443";
                     "server.box.kudzu.test" = "${server}:443";
+                    "kudzu.local" = "127.0.0.1:8443";
                   };
                 };
                 reporter = {
@@ -158,7 +161,8 @@ in
                 # caddy's internal ca signed what the client sees
                 out = client.succeed("${curl "app"} -v https://app.box.kudzu.test/ 2>&1")
                 assert "Caddy Local Authority" in out, out
-                box.fail("find / -xdev \\( -name '*.key' -o -name '*.pem' \\) -path '*kudzu*' | grep .")
+                # the only key on the box is the one it signs kudzu.local with
+                box.fail("find / -xdev \\( -name '*.key' -o -name '*.pem' \\) -path '*kudzu*' -not -path '/var/lib/kudzu-portal/*' | grep .")
 
             with subtest("a name that is not routed is dropped"):
                 client.fail("${curl "nope"} https://nope.box.kudzu.test/")
@@ -192,6 +196,21 @@ in
                 assert '"address":"${box}"' in out, out
                 assert '"reported":true' in out, out
                 assert '"rebind":"unknown"' in out, out
+
+            with subtest("https://kudzu.local answers with the box's own certificate"):
+                client.fail("curl -sS --max-time 10 https://kudzu.local/")
+                out = client.succeed("curl -sS -k -v --max-time 10 https://kudzu.local/ 2>&1")
+                assert "<strong>box</strong>" in out, out
+                assert "subject: CN=kudzu.local" in out, out
+                assert "issuer: CN=kudzu.local" in out, out
+                box.succeed("openssl x509 -in /var/lib/kudzu-portal/cert.pem -noout -checkhost kudzu.local | grep 'does match'")
+
+            with subtest("the certificate is kept across restarts"):
+                before = box.succeed("sha256sum /var/lib/kudzu-portal/cert.pem")
+                box.succeed("systemctl restart kudzu-portal-certificate.service nginx.service")
+                box.wait_for_open_port(80)
+                box.wait_for_open_port(443)
+                assert before == box.succeed("sha256sum /var/lib/kudzu-portal/cert.pem")
 
             with subtest("any other name on port 80 still redirects"):
                 out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://${box}/")
