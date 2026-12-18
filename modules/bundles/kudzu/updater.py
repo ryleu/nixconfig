@@ -92,7 +92,7 @@ def runner_at(source):
 
     Only a machine on this tailnet counts. One shared in from another tailnet
     can have a runner's name, and tailscale gives a second machine with a
-    taken name a suffix (cairn-1), which is not that runner either.
+    taken name a suffix (runner-01-1), which is not that runner either.
     """
     try:
         out = subprocess.run(
