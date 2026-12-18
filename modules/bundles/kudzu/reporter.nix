@@ -2,6 +2,10 @@
 # lan's own resolver will hand that address back for the runner's name
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in
+{ config, ... }:
+let
+  inherit (config.helpers) kudzuLanAddress;
+in
 {
   flake.modules.nixos.kudzu-reporter =
     {
@@ -16,7 +20,7 @@
       report = pkgs.writeShellApplication {
         name = "kudzu-report";
         runtimeInputs = with pkgs; [
-          iproute2
+          (kudzuLanAddress pkgs)
           jq
           curl
           dig
@@ -28,21 +32,19 @@
           domain=${lib.escapeShellArg cfg.domain}
           updaters=(${lib.escapeShellArgs cfg.updaters})
 
-          # the lan address is the one the default route leaves from
-          route=$(ip -4 -j route get 1.1.1.1 2>/dev/null || echo '[]')
-          dev=$(jq -r '.[0].dev // empty' <<<"$route")
-          address=$(jq -r '.[0].prefsrc // empty' <<<"$route")
-          if [ -z "$address" ] || [ "$dev" = tailscale0 ]; then
+          read -r address dev _ < <(kudzu-lan-address) || true
+          if [ -z "''${address:-}" ]; then
             echo "no lan address yet"
             exit 0
           fi
 
-          # ask the resolver the lan's dhcp handed out for the runner's own name.
+          # ask a resolver the lan's dhcp handed out for the runner's own name.
           #   ok       it answers with this address
-          #   stale    it answers with another private address (dns is behind)
-          #   blocked  it answers with nothing or something public, which is
-          #            what dns rebinding protection looks like
-          #   unknown  dhcp named no resolver
+          #   stale    it answers with another address: dns is behind, or the
+          #            record has not been made yet
+          #   blocked  it answers with nothing, which is what dns rebinding
+          #            protection looks like
+          #   unknown  dhcp named no resolver, or none of them answered
           rebind=unknown
           resolvers=$(networkctl status "$dev" --json=short 2>/dev/null \
             | jq -r '.DNS[]? | select(.ConfigSource == "DHCPv4") | .AddressString' || true)
@@ -53,11 +55,14 @@
           done
 
           for resolver in $resolvers; do
-            answer=$(dig +short +time=2 +tries=1 A "probe.$runner.$domain" "@$resolver" 2>/dev/null | tail -n1 || true)
+            # dig fails when the resolver does not answer. try the next one
+            answer=$(dig +short +time=2 +tries=1 A "probe.$runner.$domain" "@$resolver" 2>/dev/null) || continue
+            # the last line that is an address. the lines before are cnames
+            answer=$(grep -E '^[0-9.]+$' <<<"$answer" | tail -n1 || true)
             case "$answer" in
               "$address") rebind=ok ;;
-              10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) rebind=stale ;;
-              *) rebind=blocked ;;
+              "" | 0.0.0.0) rebind=blocked ;;
+              *) rebind=stale ;;
             esac
             break
           done

@@ -6,6 +6,10 @@
 # single device by setting it by hand
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in
+{ config, ... }:
+let
+  inherit (config.helpers) kudzuLanAddress;
+in
 {
   flake.modules.nixos.kudzu-dns =
     {
@@ -23,8 +27,7 @@
       track = pkgs.writeShellApplication {
         name = "kudzu-dns-track";
         runtimeInputs = with pkgs; [
-          iproute2
-          jq
+          (kudzuLanAddress pkgs)
           coreutils
           systemd
         ];
@@ -32,17 +35,11 @@
           names=(${lib.escapeShellArgs cfg.names})
           fallback=(${lib.escapeShellArgs cfg.fallback})
 
-          # "<address> <gateway>" of the route out to the lan
-          route() {
-            ip -4 -j route get 1.1.1.1 2>/dev/null \
-              | jq -r '.[0] | select(.dev != "tailscale0") | "\(.prefsrc // "") \(.gateway // "")"' || true
-          }
-
           last=
           while true; do
-            now=$(route)
-            if [ "$now" != "$last" ] && [ -n "''${now%% *}" ]; then
-              read -r address gateway <<<"$now"
+            now=$(kudzu-lan-address)
+            if [ -n "$now" ] && [ "$now" != "$last" ]; then
+              read -r address _ gateway <<<"$now"
 
               for name in "''${names[@]}"; do echo "$address $name"; done > ${dir}/hosts.new
               {

@@ -40,8 +40,17 @@
             sleep 1
           done
 
+          # tailscale adds a suffix when the name is taken, by this runner's
+          # old card for one. the trellises only know the runner by its name
+          named() {
+            local name
+            name=$(tailscale status --json | jq -r '.Self.DNSName | split(".")[0]')
+            [ "$name" = ${config.networking.hostName} ] || echo "warning: the tailnet knows this runner as $name, so trellises will refuse its reports. remove the old ${config.networking.hostName} from the tailscale admin console and rename this one" >&2
+          }
+
           if [ "$state" = Running ]; then
             rm -f ${key}
+            named
             exit 0
           fi
           if [ ! -s ${key} ]; then
@@ -52,6 +61,7 @@
           tailscale up --timeout 60s --auth-key "file:${key}"
           rm -f ${key}
           echo "joined the tailnet"
+          named
         '';
       };
     };

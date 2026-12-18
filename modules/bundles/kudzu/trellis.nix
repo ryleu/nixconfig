@@ -11,7 +11,8 @@
 # the runners' dns records current
 flake@{ config, lib, ... }:
 let
-  runners = lib.attrNames (lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts);
+  runners = lib.attrNames config.helpers.kudzuRunners;
+  inherit (config.kudzu) domain checkName;
 in
 {
   requires.kudzu-trellis = [
@@ -28,11 +29,6 @@ in
           type = lib.types.str;
           example = "100.86.13.121";
           description = "This machine's tailnet address. Runners route to it by address, not by name.";
-        };
-        domain = lib.mkOption {
-          type = lib.types.str;
-          default = "holymike.com";
-          description = "Domain the runner hostnames are under.";
         };
         expose = lib.mkOption {
           type = lib.types.listOf lib.types.str;
@@ -146,8 +142,7 @@ in
       services.kudzu = {
         serve = {
           enable = true;
-          inherit runners;
-          inherit (cfg) domain;
+          inherit runners domain checkName;
           root = if cfg.exposeRoot then config.parts.caddy.root else null;
           inherit (cfg) shortNames;
           # let's encrypt first. with a contact address, zerossl when that
@@ -185,8 +180,9 @@ in
         };
         updater = {
           enable = true;
-          inherit runners;
-          inherit (cfg) domain;
+          inherit runners domain;
+          # a runner reports as <name>.<tailnet>
+          inherit (config.parts.caddy) tailnet;
           port = cfg.updaterPort;
           environmentFile = token;
         };

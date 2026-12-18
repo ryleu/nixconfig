@@ -42,6 +42,11 @@ class Handler(BaseHTTPRequestHandler):
         records.append(record)
         self.reply(record)
 
+    def do_DELETE(self):
+        record_id = self.path.rsplit("/", 1)[1]
+        records[:] = [r for r in records if r["id"] != record_id]
+        self.reply({"id": record_id})
+
     def do_PUT(self):
         record_id = self.path.rsplit("/", 1)[1]
         for index, record in enumerate(records):

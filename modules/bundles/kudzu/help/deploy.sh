@@ -4,8 +4,10 @@
 #
 #   ./deploy.sh [domain]
 #
-# run by hand from a dev machine when worker.js changes. obelisk's own token
-# is dns only and cannot do this
+# run by hand from a dev machine when worker.js changes, and after adding a
+# dns record that goes through cloudflare (the orange cloud): until then the
+# new name shows the help page. a trellis's own token is dns only and cannot
+# do this
 #
 # needs curl and jq, a cloudflare api token in ~/.config/cloudflare/token that
 # can edit the zone's dns (Zone > DNS > Edit), workers scripts (Account >
@@ -66,8 +68,8 @@ route() {
   json -X POST "$api/zones/$zone/workers/routes" --data "$body" >/dev/null
 }
 route "*.$domain/*" '{"pattern":"*.'$domain'/*","script":"'$script'"}'
-for name in $(cf "$api/zones/$zone/dns_records?per_page=500" \
-  | jq -r --arg w "*.$domain" --arg d "$domain" '.[] | select(.proxied and .name != $w and .name != $d) | .name' | sort -u); do
+records=$(cf "$api/zones/$zone/dns_records?per_page=500")
+for name in $(jq -r --arg w "*.$domain" --arg d "$domain" '.[] | select(.proxied and .name != $w and .name != $d) | .name' <<<"$records" | sort -u); do
   route "$name/*" '{"pattern":"'$name'/*"}'
 done
 

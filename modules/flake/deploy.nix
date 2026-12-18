@@ -12,12 +12,20 @@ let
   deployable = lib.filterAttrs (_: host: host.parts.server != null) config.hosts;
   # kudzu runners are built here and pushed. a runner that is not on the
   # tailnet yet can be reached with `deploy .#<name> --hostname <name>.local`
-  runners = lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts;
+  runners = config.helpers.kudzuRunners;
 
   # runners and trellises take root with the kudzu deploy key, so a deploy to
   # one asks for no password. the key is at this path on a machine that plugs
   # in kudzu-deploy-key
   kudzu = host: host.parts.kudzu != null || host.parts.kudzu-trellis != null;
+
+  # the nodes that are built for a system, so checking on x86 does not build
+  # every arm runner under emulation
+  nodesFor =
+    system:
+    lib.filterAttrs (
+      name: _: config.flake.nixosConfigurations.${name}.pkgs.stdenv.hostPlatform.system == system
+    ) config.flake.deploy.nodes;
   asRoot = {
     sshUser = "root";
     interactiveSudo = false;
@@ -84,7 +92,7 @@ in
     { system, ... }:
     {
       checks = lib.optionalAttrs (inputs.deploy-rs.lib ? ${system}) (
-        inputs.deploy-rs.lib.${system}.deployChecks config.flake.deploy
+        inputs.deploy-rs.lib.${system}.deployChecks (config.flake.deploy // { nodes = nodesFor system; })
       );
     };
 

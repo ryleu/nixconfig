@@ -10,6 +10,10 @@
 # the publisher is wizardwatch's, from their kudzu branch
 #
 # a plain nixos module with its own options. the kudzu bundle fills them in
+{ config, ... }:
+let
+  inherit (config.helpers) kudzuLanAddress;
+in
 {
   flake.modules.nixos.kudzu-portal =
     {
@@ -26,18 +30,17 @@
         name = "kudzu-publish";
         runtimeInputs = [
           config.services.avahi.package
-          pkgs.iproute2
-          pkgs.jq
+          (kudzuLanAddress pkgs)
         ];
         # runs until the address changes or the name is lost, and is then
         # restarted by systemd
         text = ''
           name=$1
 
-          # the lan address is the one the default route leaves from
           address() {
-            ip -4 -j route get 1.1.1.1 2>/dev/null \
-              | jq -r '.[0] | select(.dev != "tailscale0") | .prefsrc // empty' || true
+            local found
+            read -r found _ < <(kudzu-lan-address) || true
+            echo "''${found:-}"
           }
 
           current=$(address)
@@ -328,6 +331,9 @@
             serviceConfig = {
               Type = "oneshot";
               ExecStart = lib.getExe certificate;
+              # nginx reads the certificate when it starts or reloads. does
+              # nothing while nginx is not up yet
+              ExecStartPost = "+${pkgs.systemd}/bin/systemctl --no-block try-reload-or-restart nginx.service";
               User = config.services.nginx.user;
               Group = config.services.nginx.group;
               StateDirectory = "kudzu-portal";

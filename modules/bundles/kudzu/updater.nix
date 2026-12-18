@@ -25,6 +25,11 @@
           type = lib.types.listOf lib.types.str;
           description = "Tailnet machine names allowed to report. Each owns *.<name>.<domain>.";
         };
+        tailnet = lib.mkOption {
+          type = lib.types.str;
+          example = "example.ts.net";
+          description = "MagicDNS suffix of the tailnet the runners are on. A machine from any other is refused.";
+        };
         port = lib.mkOption {
           type = lib.types.port;
           default = 8377;
@@ -62,6 +67,7 @@
           environment = {
             KUDZU_API_BASE = cfg.apiBase;
             KUDZU_DOMAIN = cfg.domain;
+            KUDZU_TAILNET = cfg.tailnet;
             KUDZU_RUNNERS = lib.concatStringsSep " " cfg.runners;
             KUDZU_PORT = toString cfg.port;
           };

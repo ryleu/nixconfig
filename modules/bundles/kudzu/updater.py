@@ -19,13 +19,18 @@ API = os.environ["KUDZU_API_BASE"].rstrip("/")
 TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 DOMAIN = os.environ["KUDZU_DOMAIN"]
 RUNNERS = set(os.environ["KUDZU_RUNNERS"].split())
+# a runner called cairn is cairn.<tailnet>. on this tailnet, and no other
+TAILNET = os.environ["KUDZU_TAILNET"].strip(".")
 LISTEN = os.environ.get("KUDZU_LISTEN", "0.0.0.0")
 PORT = int(os.environ["KUDZU_PORT"])
 TTL = 60
+# how long to take a record on trust before asking cloudflare again. something
+# else can change it: another trellis, or a person
+RECHECK = int(os.environ.get("KUDZU_RECHECK", "600"))
 
 lock = threading.Lock()
 zone_id = None
-# runner -> {"address", "rebind", "reported", "changed"}
+# runner -> {"address", "rebind", "reported", "changed", "checked"}
 runners = {}
 
 
@@ -83,7 +88,12 @@ def set_record(runner, address):
 
 
 def runner_at(source):
-    """The tailnet machine name behind a source address, or None."""
+    """The runner behind a source address, or None.
+
+    Only a machine on this tailnet counts. One shared in from another tailnet
+    can have a runner's name, and tailscale gives a second machine with a
+    taken name a suffix (cairn-1), which is not that runner either.
+    """
     try:
         out = subprocess.run(
             ["tailscale", "whois", "--json", source],
@@ -94,7 +104,8 @@ def runner_at(source):
         name = json.loads(out)["Node"]["Name"]
     except (subprocess.SubprocessError, OSError, ValueError, KeyError):
         return None
-    return name.split(".")[0] or None
+    runner, _, tailnet = name.rstrip(".").partition(".")
+    return runner if tailnet == TAILNET else None
 
 
 def lan_address(text):
@@ -148,25 +159,31 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             previous = runners.get(runner, {})
             changed = False
-            # cloudflare is only asked when the address moves, or on the first
-            # report after a start
-            if previous.get("address") != address:
+            now = int(time.time())
+            checked = previous.get("checked", 0)
+            # cloudflare is asked when the address moves, on the first report
+            # after a start, and every so often in case the record was changed
+            # from somewhere else
+            if previous.get("address") != address or now - checked >= RECHECK:
                 try:
                     changed = set_record(runner, address)
                 except Exception as error:  # report it to the runner, keep serving
                     log(f"{runner}: could not set {address}: {error}")
                     return self.reply(502, {"error": "dns update failed"})
-                log(
-                    f"{runner}: *.{runner}.{DOMAIN} -> {address}"
-                    + ("" if changed else " (already set)")
-                )
+                checked = now
+                if changed or previous.get("address") != address:
+                    log(
+                        f"{runner}: *.{runner}.{DOMAIN} -> {address}"
+                        + ("" if changed else " (already set)")
+                    )
             if previous.get("rebind") != rebind:
                 log(f"{runner}: rebind check is {rebind}")
             runners[runner] = {
                 "address": address,
                 "rebind": rebind,
-                "reported": int(time.time()),
-                "changed": int(time.time()) if changed else previous.get("changed"),
+                "reported": now,
+                "changed": now if changed else previous.get("changed"),
+                "checked": checked,
             }
         self.reply(200, {"runner": runner, "address": address, "changed": changed})
 

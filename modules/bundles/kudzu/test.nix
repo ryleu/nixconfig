@@ -49,12 +49,18 @@ in
                   domain = "kudzu.test";
                   runners = [ "runner" ];
                   interface = "eth1";
+                  tailnet = "example.ts.net";
                   environmentFile = pkgs.writeText "token" "CLOUDFLARE_API_TOKEN=not-a-real-token";
                   apiBase = "http://127.0.0.1:9000";
-                  # only the runner's address is a tailnet machine called runner
+                  # the runner's address is a machine called runner on this
+                  # tailnet. every other address is one with the same name
+                  # that was shared in from another tailnet
                   tailscale = pkgs.writeShellScriptBin "tailscale" ''
-                    [ "$3" = ${nodes.runner.networking.primaryIPAddress} ] || exit 1
-                    echo '{"Node": {"Name": "runner.example.ts.net."}}'
+                    if [ "$3" = ${nodes.runner.networking.primaryIPAddress} ]; then
+                      echo '{"Node": {"Name": "runner.example.ts.net."}}'
+                    else
+                      echo '{"Node": {"Name": "runner.elsewhere.ts.net."}}'
+                    fi
                   '';
                 };
               };
@@ -75,6 +81,9 @@ in
                 };
               };
               networking.firewall.allowedUDPPorts = [ 53 ];
+
+              # ask cloudflare on every report, so the test need not wait
+              systemd.services.kudzu-updater.environment.KUDZU_RECHECK = "0";
 
               # the service behind the sites
               services.caddy.virtualHosts."http://:8000".extraConfig = ''
@@ -232,6 +241,12 @@ in
                 out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records'")
                 assert out.count('"id"') == 1, out
 
+            with subtest("a record that was removed behind the updater's back is put back"):
+                server.succeed("curl -sS -X DELETE http://127.0.0.1:9000/zones/z1/dns_records/r1")
+                runner.succeed("systemctl start kudzu-report.service")
+                out = server.succeed("curl -sS 'http://127.0.0.1:9000/zones/z1/dns_records?name=*.runner.kudzu.test'")
+                assert '"content": "${runner}"' in out, out
+
             with subtest("kudzu.local lists the runner's services"):
                 runner.wait_for_unit("kudzu-publish.service")
                 out = client.wait_until_succeeds("curl -sS --max-time 10 http://kudzu.local/")
@@ -299,7 +314,7 @@ in
                 out = client.succeed("curl -sS --max-time 10 http://kudzu.local/status.json")
                 assert '"dns":false' in out, out
 
-            with subtest("a machine that is not a runner cannot report"):
+            with subtest("a machine with a runner's name on another tailnet cannot report"):
                 out = client.succeed("curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{\"address\": \"192.168.1.9\"}' http://${nodes.server.networking.primaryIPAddress}:8377/v1/report")
                 assert out == "403", out
 

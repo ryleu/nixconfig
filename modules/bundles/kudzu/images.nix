@@ -5,7 +5,7 @@
 # kudzu-provision builds and writes it for you
 { config, lib, ... }:
 let
-  runners = lib.filterAttrs (_: host: host.parts.kudzu != null) config.hosts;
+  runners = config.helpers.kudzuRunners;
   images = lib.filterAttrs (_: system: system.config.system.build ? sdImage) (
     lib.mapAttrs (name: _: config.flake.nixosConfigurations.${name}) runners
   );

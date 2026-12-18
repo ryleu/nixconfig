@@ -3,42 +3,13 @@
 # this runner routes to
 flake@{ config, lib, ... }:
 let
-  trellises = lib.mapAttrs (_: host: host.parts.kudzu-trellis) (
-    lib.filterAttrs (_: host: host.parts.kudzu-trellis != null) config.hosts
-  );
-
-  # sites that more than one trellis exposes without every one of them
-  # marking the site as shared. two services that only happen to have the same
-  # name would otherwise be treated as one, with connections spread over both
-  unshared = lib.filterAttrs (_: at: lib.length at > 1 && lib.any (t: !t.shared) at) (
-    lib.groupBy (t: t.site) (
-      lib.concatLists (
-        lib.mapAttrsToList (
-          name: trellis:
-          map (site: {
-            inherit site;
-            trellis = name;
-            shared = lib.elem site trellis.shared;
-          }) trellis.expose
-        ) trellises
-      )
-    )
-  );
+  trellises = config.helpers.kudzuTrellises;
+  inherit (config.kudzu) domain checkName;
 
   # a trellis's caddy sites as it ends up configured, for their descriptions
   sitesOf = name: config.flake.nixosConfigurations.${name}.config.parts.caddy.sites;
 in
 {
-  # runners and trellises both refuse to build while this has anything in it
-  helpers.kudzuUnsharedSites = lib.mapAttrsToList (
-    site: at:
-    "kudzu: ${
-      lib.concatMapStringsSep " and " (t: t.trellis) at
-    } each expose a site called '${site}'. if it is one service on several trellises, list it under `shared` on all of them (missing on ${
-      lib.concatMapStringsSep ", " (t: t.trellis) (lib.filter (t: !t.shared) at)
-    }). if not, rename one"
-  ) unshared;
-
   requires.kudzu = [
     "kudzu-router"
     "kudzu-reporter"
@@ -46,22 +17,11 @@ in
     "kudzu-dns"
   ];
 
-  settings.kudzu =
-    { lib, ... }:
-    {
-      options.domain = lib.mkOption {
-        type = lib.types.str;
-        default = "holymike.com";
-        description = "Domain the runner's hostnames are under: <site>.<runner>.<domain>.";
-      };
-    };
-
   flake.modules.nixos.kudzu =
     { config, ... }:
     let
       inherit (flake.config.helpers) kudzuUnsharedSites;
       runner = config.networking.hostName;
-      inherit (config.parts.kudzu) domain;
       inherit (config.services.kudzu) portal;
 
       # a trellis answers for its own name and for each site it exposes
@@ -84,7 +44,6 @@ in
       short = lib.filterAttrs (_: at: at != [ ]) (lib.mapAttrs (_: lib.filter (s: s.short)) everywhere);
       targets = map (s: s.to);
 
-      checkName = "kudzu-check";
       url = site: "https://${site}.${runner}.${domain}/";
       shortUrl = site: if short ? ${site} then "https://${site}.${domain}/" else null;
 
