@@ -6,9 +6,8 @@
 { lib, ... }:
 let
   runners = {
-    # the raspberry pi 4b on the desk. becomes runner-01 when its card is
-    # next written
-    cairn = {
+    # the raspberry pi 4b on the desk
+    runner-01 = {
       board = "rpi4";
       dev.cableAddress = "192.168.7.4/24";
       wifi = true;

@@ -1,7 +1,7 @@
 # deploy-rs. push config to another host w rollback
 #
 #   deploy .#obelisk
-#   deploy .#cairn
+#   deploy .#runner-01
 {
   inputs,
   config,

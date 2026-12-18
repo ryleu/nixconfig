@@ -19,7 +19,7 @@ API = os.environ["KUDZU_API_BASE"].rstrip("/")
 TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 DOMAIN = os.environ["KUDZU_DOMAIN"]
 RUNNERS = set(os.environ["KUDZU_RUNNERS"].split())
-# a runner called cairn is cairn.<tailnet>. on this tailnet, and no other
+# a runner called runner-01 is runner-01.<tailnet>. on this tailnet, and no other
 TAILNET = os.environ["KUDZU_TAILNET"].strip(".")
 LISTEN = os.environ.get("KUDZU_LISTEN", "0.0.0.0")
 PORT = int(os.environ["KUDZU_PORT"])
