@@ -218,7 +218,16 @@ in
         enable = true;
         listenPort = cfg.dashboardPort;
         allowedHosts = "${dashboardName}.${domain}";
-        settings.title = "kudzu";
+        settings.title = "Project Kudzu";
+        # the heading on the page. the title only names the browser tab
+        widgets = [
+          {
+            greeting = {
+              text_size = "xl";
+              text = "Project Kudzu";
+            };
+          }
+        ];
         services = map (trellis: {
           ${trellis} = lib.mapAttrsToList entry (on trellis);
         }) (lib.attrNames flake.config.helpers.kudzuTrellises);
