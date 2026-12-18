@@ -32,6 +32,16 @@ for _, display in ipairs(verticals) do
     hl.workspace_rule({ workspace = "11", monitor = display, default = true, persistent = true })
 end
 
+-- portable monitor, to the right of the internal display
+local portable = "desc:AOC 16T15 A6T1537Z04474"
+hl.monitor({
+    output = portable,
+    mode = "1920x1080",
+    position = "1920x1080",
+    scale = 1,
+})
+hl.workspace_rule({ workspace = "11", monitor = portable, default = true, persistent = true })
+
 -- 1440p 144hz monitor at home, to the right
 hl.monitor({
     output = "desc:Dell Inc. S2719DGF FNWP7P2",
