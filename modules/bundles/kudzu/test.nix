@@ -52,7 +52,8 @@ in
                 trellisDns = {
                   enable = true;
                   interface = "eth1";
-                  upstream = [ ];
+                  # what public dns would say about the name: somewhere else
+                  upstream = [ nodes.client.networking.primaryIPAddress ];
                   answers."private.kudzu.test" = [ "100.64.0.9" ];
                 };
                 updater = {
@@ -184,6 +185,21 @@ in
               };
               # a device that was told to use the runner for dns
               networking.nameservers = [ nodes.runner.networking.primaryIPAddress ];
+
+              # and, for the trellis's dns, the public resolver it passes
+              # other questions to
+              services.dnsmasq = {
+                enable = true;
+                resolveLocalQueries = false;
+                settings = {
+                  no-resolv = true;
+                  address = [
+                    "/private.kudzu.test/fd00::2"
+                    "/elsewhere.example/10.7.7.7"
+                  ];
+                };
+              };
+              networking.firewall.allowedUDPPorts = [ 53 ];
               environment.systemPackages = [ pkgs.dig ];
             };
         };
@@ -219,6 +235,8 @@ in
                 assert out.strip() == "100.64.0.9", out
                 out = client.succeed("dig +time=2 +tries=1 AAAA private.kudzu.test @${nodes.server.networking.primaryIPAddress}")
                 assert "ANSWER: 0" in out, out
+                out = client.succeed("dig +short +time=2 +tries=1 A elsewhere.example @${nodes.server.networking.primaryIPAddress}")
+                assert out.strip() == "10.7.7.7", out
 
             with subtest("the runner does not hold the certificate"):
                 # caddy's internal ca signed what the client sees

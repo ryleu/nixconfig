@@ -51,11 +51,14 @@
             no-resolv = true;
             server = cfg.upstream;
 
-            # a name listed here is answered here and nowhere else, whatever
-            # is asked about it
             address = lib.concatLists (
               lib.mapAttrsToList (name: map (address: "/${name}/${address}")) cfg.answers
             );
+            # a name listed here is answered here and nowhere else. left
+            # alone, dnsmasq passes on every question about it but the one for
+            # an ipv4 address, and the public answer to the rest (ipv6, https
+            # records) sends a device to the help page instead
+            local = map (name: "/${name}/") (lib.attrNames cfg.answers);
 
             cache-size = 2000;
           };
