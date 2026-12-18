@@ -1,7 +1,7 @@
 # cubecoders AMP game server panel
 # https://github.com/MitchTalmadge/AMP-dockerized
 {
-  requires.amp = [ "caddy" ];
+  requires.amp = [ "kudzu" ];
 
   settings.amp =
     { lib, ... }:
@@ -14,11 +14,6 @@
             Port for the web interface. Only read when the main instance is
             first created; change it inside AMP after that.
           '';
-        };
-        httpsPort = lib.mkOption {
-          type = lib.types.port;
-          default = 8443;
-          description = "Port caddy serves the web interface on, over https.";
         };
         lanPorts = lib.mkOption {
           type = lib.types.listOf (
@@ -89,9 +84,7 @@
         extraOptions = [ "--network=host" ];
       };
 
-      parts.caddy.sites.amp = {
-        # AMP only works at the top level
-        port = amp.httpsPort;
+      parts.kudzu.sites.amp = {
         upstream = "localhost:${toString amp.webPort}";
         description = "Game server panel";
         icon = "mdi-gamepad-variant";

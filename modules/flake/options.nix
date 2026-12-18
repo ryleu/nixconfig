@@ -82,7 +82,8 @@ in
     };
 
     helpers = lib.mkOption {
-      type = t.attrsOf t.raw;
+      # lazy, so reading one helper does not work out all the others
+      type = t.lazyAttrsOf t.raw;
       default = { };
       description = "Global set of functions that more than one part uses.";
     };

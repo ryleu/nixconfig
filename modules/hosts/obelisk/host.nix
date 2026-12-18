@@ -14,11 +14,11 @@
       };
       disk.encrypted = true;
 
-      # kudzu runners route here, to the homepage and the sites in `expose`
+      # serves this machine's sites under kudzu names. runners may reach the
+      # ones in `expose`
       kudzu-trellis = {
         address = "100.86.13.121";
         expose = [ "amp" ];
-        exposeRoot = true;
         email = "riley@ryleu.me";
       };
 

@@ -4,7 +4,7 @@ let
   inherit (config.helpers) kudzuDeployKey;
 in
 {
-  flake.modules.nixos.kudzu = {
+  flake.modules.nixos.kudzu-runner = {
     networking = {
       useDHCP = false;
       firewall.enable = true;

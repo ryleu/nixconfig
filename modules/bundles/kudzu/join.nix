@@ -2,7 +2,7 @@
 # single-use key that kudzu-provision left on the card. the key is deleted
 # once it has been used
 {
-  flake.modules.nixos.kudzu =
+  flake.modules.nixos.kudzu-runner =
     { config, pkgs, ... }:
     let
       key = "/var/lib/kudzu/tailscale-authkey";

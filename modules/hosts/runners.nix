@@ -19,7 +19,7 @@ let
     stateVersion = "26.11";
 
     parts = {
-      kudzu = { };
+      kudzu-runner = { };
       "kudzu-board-${runner.board}" = { };
     }
     // lib.optionalAttrs (runner ? dev) { kudzu-dev = runner.dev; }

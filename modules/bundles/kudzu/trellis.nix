@@ -1,24 +1,30 @@
-# a server that kudzu runners route to. plug it in beside caddy:
+# a machine that serves kudzu sites: caddy with their certificates, the dns
+# updater for runners, dns for the tailnet, and the dashboard. plug it in on a
+# server:
 #
 #   parts.kudzu-trellis = {
 #     address = "100.x.y.z";      # this machine on the tailnet
-#     expose = [ "amp" ];         # caddy sites to serve through runners
-#     shared = [ "amp" ];         # of those, ones other trellises run too
-#     exposeRoot = true;          # and the homepage
+#     expose = [ "amp" ];         # sites that runners may reach
+#     shared = [ "amp" ];         # sites that other trellises have too
 #   };
 #
-# every runner then routes <site>.<runner>.<domain> here, and this machine keeps
-# the runners' dns records current
+# services on the machine register with parts.kudzu.sites
 flake@{ config, lib, ... }:
 let
+  inherit (config.kudzu)
+    domain
+    tailnet
+    checkName
+    dashboardName
+    ;
   runners = lib.attrNames config.helpers.kudzuRunners;
-  inherit (config.kudzu) domain checkName;
 in
 {
   requires.kudzu-trellis = [
-    "caddy"
+    "kudzu"
     "kudzu-serve"
     "kudzu-updater"
+    "kudzu-trellis-dns"
   ];
 
   settings.kudzu-trellis =
@@ -34,32 +40,19 @@ in
           type = lib.types.listOf lib.types.str;
           default = [ ];
           description = ''
-            Names of caddy sites to serve through runners. Anyone on a runner's lan
-            can reach these, so each needs its own login.
+            Sites that runners may reach. A site not listed here is only for
+            the tailnet. Anyone on a runner's lan can reach an exposed site,
+            so it needs its own login.
           '';
         };
         shared = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
           description = ''
-            Sites in `expose` that are one service running on several
-            trellises. Runners spread connections for a shared site over
-            every trellis that exposes it. A site that two trellises expose
-            is an error unless both list it here.
-          '';
-        };
-        exposeRoot = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-          description = "Serve caddy's root (the homepage) at <host>.<runner>.<domain>.";
-        };
-        shortNames = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = ''
-            Also serve <site>.<domain>, for networks that use a runner as their
-            dns server. Each name gets its own certificate, so it shows up in
-            public certificate logs.
+            Sites that are one service running on several trellises.
+            Connections for a shared site are spread over every trellis that
+            has it. A site on two trellises is an error unless both list it
+            here.
           '';
         };
         email = lib.mkOption {
@@ -77,6 +70,11 @@ in
           default = 8377;
           description = "Port the dns updater listens on, on the tailnet.";
         };
+        dashboardPort = lib.mkOption {
+          type = lib.types.port;
+          default = 8082;
+          description = "Local port the dashboard listens on.";
+        };
       };
     };
 
@@ -88,25 +86,46 @@ in
       ...
     }:
     let
-      inherit (flake.config.helpers) kudzuDeployKey;
+      inherit (flake.config.helpers) kudzuDeployKey kudzuSites kudzuUnsharedSites;
       cfg = config.parts.kudzu-trellis;
-      inherit (config.parts.caddy) sites;
+      inherit (config.parts.kudzu) sites;
       token = config.age.secrets.kudzu-cloudflare-env.path;
+
+      known =
+        list: what:
+        map (name: {
+          assertion = sites ? ${name};
+          message = "kudzu-trellis: ${what} names '${name}', which is not a site on this machine";
+        }) list;
+
+      # the dashboard: every site on every trellis, under its trellis
+      entry = name: site: {
+        ${name} = {
+          href = "https://${name}.${domain}/";
+          inherit (site) icon;
+          description = site.description + lib.optionalString (!site.exposed) " (tailnet only)";
+        };
+      };
+      on =
+        trellis:
+        lib.filterAttrs (_: site: site != null) (
+          lib.mapAttrs (_: at: lib.findFirst (site: site.trellis == trellis) null at) kudzuSites
+        );
     in
     {
       assertions =
-        map (name: {
-          assertion = sites ? ${name};
-          message = "kudzu-trellis: expose names '${name}', which is not a caddy site";
-        }) cfg.expose
-        ++ map (name: {
-          assertion = lib.elem name cfg.expose;
-          message = "kudzu-trellis: shared names '${name}', which is not in expose";
-        }) cfg.shared
+        known cfg.expose "expose"
+        ++ known cfg.shared "shared"
+        ++ [
+          {
+            assertion = !(sites ? ${dashboardName});
+            message = "kudzu-trellis: a site cannot be called '${dashboardName}', which is the dashboard's name";
+          }
+        ]
         ++ map (message: {
           assertion = false;
           inherit message;
-        }) flake.config.helpers.kudzuUnsharedSites;
+        }) kudzuUnsharedSites;
 
       # `deploy` comes in as root with the kudzu deploy key, and only over the
       # tailnet. the server bundle lets no one be root otherwise
@@ -143,8 +162,14 @@ in
         serve = {
           enable = true;
           inherit runners domain checkName;
-          root = if cfg.exposeRoot then config.parts.caddy.root else null;
-          inherit (cfg) shortNames;
+          sites =
+            lib.mapAttrs (name: site: {
+              inherit (site) upstream;
+              exposed = lib.elem name cfg.expose;
+            }) sites
+            // {
+              ${dashboardName}.upstream = "localhost:${toString cfg.dashboardPort}";
+            };
           # let's encrypt first. with a contact address, zerossl when that
           # fails. caddy only tries the second if both are spelled out
           tls =
@@ -165,27 +190,43 @@ in
                 ${challenge}
               }
             '';
-          sites = lib.genAttrs cfg.expose (
-            name:
-            let
-              site = sites.${name};
-            in
-            {
-              inherit (site) upstream;
-              # a site caddy serves under /_/<name> and passes on with the
-              # prefix still on only works under that path
-              redirectTo = if site.port == null && !site.stripPrefix then "/_/${name}/" else null;
-            }
-          );
         };
+
         updater = {
           enable = true;
-          inherit runners domain;
-          # a runner reports as <name>.<tailnet>
-          inherit (config.parts.caddy) tailnet;
+          inherit runners domain tailnet;
           port = cfg.updaterPort;
           environmentFile = token;
         };
+
+        # every site, wherever it is, so the tailnet can be pointed at any one
+        # trellis. the dashboard and the check name are on all of them
+        trellisDns = {
+          enable = true;
+          answers =
+            lib.mapAttrs' (
+              name: at: lib.nameValuePair "${name}.${domain}" (map (site: site.address) at)
+            ) kudzuSites
+            // {
+              "${dashboardName}.${domain}" = [ cfg.address ];
+              "${checkName}.${domain}" = [ cfg.address ];
+            };
+        };
       };
+
+      services.homepage-dashboard = {
+        enable = true;
+        listenPort = cfg.dashboardPort;
+        allowedHosts = "${dashboardName}.${domain}";
+        settings.title = "kudzu";
+        services = map (trellis: {
+          ${trellis} = lib.mapAttrsToList entry (on trellis);
+        }) (lib.attrNames flake.config.helpers.kudzuTrellises);
+      };
+
+      networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
+        80
+        443
+      ];
     };
 }

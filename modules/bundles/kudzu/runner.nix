@@ -1,91 +1,53 @@
 # fills in a runner's router, reporter, kudzu.local page and dns server from
-# the rest of the flake: every host that plugs in kudzu-trellis is somewhere
-# this runner routes to
-flake@{ config, lib, ... }:
+# the rest of the flake: the sites that trellises expose are what this runner
+# routes
+{ config, lib, ... }:
 let
-  trellises = config.helpers.kudzuTrellises;
-  inherit (config.kudzu) domain checkName;
+  inherit (config.kudzu) domain checkName dashboardName;
+  inherit (config.helpers) kudzuTrellises kudzuSites kudzuUnsharedSites;
 
-  # a trellis's caddy sites as it ends up configured, for their descriptions
-  sitesOf = name: config.flake.nixosConfigurations.${name}.config.parts.caddy.sites;
+  to = site: "${site.address}:443";
+  everyTrellis = lib.mapAttrsToList (_: trellis: "${trellis.address}:443") kudzuTrellises;
+
+  # the sites a runner may reach, each with the trellises that expose it
+  exposed = lib.filterAttrs (_: at: at != [ ]) (
+    lib.mapAttrs (_: lib.filter (site: site.exposed)) kudzuSites
+  );
 in
 {
-  requires.kudzu = [
+  requires.kudzu-runner = [
     "kudzu-router"
     "kudzu-reporter"
     "kudzu-portal"
     "kudzu-dns"
   ];
 
-  flake.modules.nixos.kudzu =
+  flake.modules.nixos.kudzu-runner =
     { config, ... }:
     let
-      inherit (flake.config.helpers) kudzuUnsharedSites;
       runner = config.networking.hostName;
       inherit (config.services.kudzu) portal;
-
-      # a trellis answers for its own name and for each site it exposes
-      served = lib.concatLists (
-        lib.mapAttrsToList (
-          name: trellis:
-          map (site: {
-            inherit site;
-            trellis = name;
-            to = "${trellis.address}:443";
-            short = trellis.shortNames;
-          }) ([ name ] ++ trellis.expose)
-        ) trellises
-      );
-
-      # site -> every trellis that serves it. a site that several trellises
-      # expose can be reached through any of them
-      everywhere = lib.groupBy (s: s.site) served;
-      # the same, counting only trellises that also serve the short names
-      short = lib.filterAttrs (_: at: at != [ ]) (lib.mapAttrs (_: lib.filter (s: s.short)) everywhere);
-      targets = map (s: s.to);
-
-      url = site: "https://${site}.${runner}.${domain}/";
-      shortUrl = site: if short ? ${site} then "https://${site}.${domain}/" else null;
-
-      # what the kudzu.local page lists: each trellis's front page if it
-      # shares one, then the sites
-      listed =
-        lib.mapAttrsToList (name: _: {
-          inherit name;
-          url = url name;
-          shortUrl = shortUrl name;
-          description = "Front page";
-        }) (lib.filterAttrs (_: trellis: trellis.exposeRoot) trellises)
-        ++ lib.mapAttrsToList (site: at: {
-          name = site;
-          url = url site;
-          shortUrl = shortUrl site;
-          inherit ((sitesOf (lib.head at).trellis).${site}) description;
-        }) (lib.filterAttrs (site: _: !(trellises ? ${site})) everywhere);
+      enable = kudzuTrellises != { };
     in
     {
-      assertions =
-        map (message: {
-          assertion = false;
-          inherit message;
-        }) kudzuUnsharedSites
-        ++ [
-          {
-            # its own name is the one thing only that trellis answers for
-            assertion = lib.all (name: lib.length everywhere.${name} == 1) (lib.attrNames trellises);
-            message = "kudzu: a trellis exposes a site that has the same name as a trellis (${lib.concatStringsSep ", " (lib.attrNames trellises)})";
-          }
-        ];
+      assertions = map (message: {
+        assertion = false;
+        inherit message;
+      }) kudzuUnsharedSites;
 
       services.kudzu = {
         router = {
-          enable = trellises != { };
+          inherit enable;
           routes =
-            lib.mapAttrs' (site: at: lib.nameValuePair "${site}.${runner}.${domain}" (targets at)) everywhere
-            // lib.mapAttrs' (site: at: lib.nameValuePair "${site}.${domain}" (targets at)) short
-            # every trellis that serves short names answers the check name
-            // lib.optionalAttrs (short != { }) {
-              "${checkName}.${domain}" = lib.unique (targets (lib.concatLists (lib.attrValues short)));
+            # with the runner in the name, for a network that only has it
+            # plugged in
+            lib.mapAttrs' (name: at: lib.nameValuePair "${name}.${runner}.${domain}" (map to at)) exposed
+            # without, for a network that uses it for dns
+            // lib.mapAttrs' (name: at: lib.nameValuePair "${name}.${domain}" (map to at)) exposed
+            # every trellis has the dashboard and the check name
+            // lib.optionalAttrs enable {
+              "${dashboardName}.${domain}" = everyTrellis;
+              "${checkName}.${domain}" = everyTrellis;
             }
             // {
               # the one name the runner answers itself
@@ -93,21 +55,31 @@ in
             };
         };
         reporter = {
-          enable = trellises != { };
-          inherit domain;
+          inherit enable domain;
           updaters = lib.mapAttrsToList (
             _: trellis: "http://${trellis.address}:${toString trellis.updaterPort}"
-          ) trellises;
+          ) kudzuTrellises;
         };
         portal = {
-          enable = trellises != { };
-          inherit domain;
-          sites = listed;
-          dnsCheckUrl = if short != { } then "https://${checkName}.${domain}/" else null;
+          inherit enable domain;
+          dnsCheckUrl = "https://${checkName}.${domain}/";
+          dashboardUrl = "https://${dashboardName}.${domain}/";
+          sites = lib.mapAttrsToList (name: at: {
+            inherit name;
+            inherit (lib.head at) description;
+            url = "https://${name}.${runner}.${domain}/";
+            shortUrl = "https://${name}.${domain}/";
+          }) exposed;
         };
         dns = {
-          enable = short != { };
-          names = map (site: "${site}.${domain}") (lib.attrNames short) ++ [ "${checkName}.${domain}" ];
+          inherit enable;
+          names = map (name: "${name}.${domain}") (
+            lib.attrNames exposed
+            ++ [
+              dashboardName
+              checkName
+            ]
+          );
         };
       };
     };

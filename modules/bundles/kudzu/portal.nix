@@ -118,6 +118,9 @@ in
 
         <p id="status" class="dim">Checking this network&hellip;</p>
         <p id="setup" class="dim" hidden></p>
+        ${lib.optionalString (cfg.dashboardUrl != null) ''
+          <p id="dashboard" hidden><a href="${escape cfg.dashboardUrl}">Open the dashboard</a>, which lists everything on the tailnet.</p>
+        ''}
 
         <h2>Services</h2>
         ${
@@ -162,7 +165,7 @@ in
           }
 
           async function show() {
-            const runner = document.getElementById("status");
+            const line = document.getElementById("status");
             const setup = document.getElementById("setup");
             const status = await fetch("/status.json", { cache: "no-store" })
               .then((response) => response.json())
@@ -173,18 +176,20 @@ in
                 link.href = link.dataset.short;
                 link.parentElement.querySelector("span").textContent = link.dataset.short;
               }
-              runner.className = "ok";
-              runner.textContent = "This device uses this runner for DNS, so the short names below work.";
+              line.className = "ok";
+              line.textContent = "This device uses this runner for DNS, so the short names below work.";
+              const dashboard = document.getElementById("dashboard");
+              if (dashboard) dashboard.hidden = false;
               return;
             }
 
             if (!status) {
-              runner.textContent = "This runner has not checked this network yet.";
+              line.textContent = "This runner has not checked this network yet.";
               return;
             }
             const [kind, text] = links[status.rebind] || links.unknown;
-            runner.className = kind;
-            runner.textContent = text;
+            line.className = kind;
+            line.textContent = text;
 
             if (!check) return;
             setup.hidden = false;
@@ -256,6 +261,11 @@ in
             page offers the short names when it can, and says how to set dns
             up when it cannot. Unset, the page leaves short names out.
           '';
+        };
+        dashboardUrl = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          description = "The dashboard that lists every site. Linked for a device that uses the runner for dns.";
         };
         httpsPort = lib.mkOption {
           type = lib.types.port;

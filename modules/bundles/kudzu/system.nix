@@ -2,7 +2,7 @@
 # on the tailnet. it does not plug in `base`, which assumes EFI, secure boot,
 # a disko layout and a themed desktop
 {
-  flake.modules.nixos.kudzu = {
+  flake.modules.nixos.kudzu-runner = {
     nix.settings = {
       experimental-features = [
         "nix-command"

@@ -17,7 +17,7 @@ let
   # runners and trellises take root with the kudzu deploy key, so a deploy to
   # one asks for no password. the key is at this path on a machine that plugs
   # in kudzu-deploy-key
-  kudzu = host: host.parts.kudzu != null || host.parts.kudzu-trellis != null;
+  kudzu = host: host.parts.kudzu-runner != null || host.parts.kudzu-trellis != null;
 
   # the nodes that are built for a system, so checking on x86 does not build
   # every arm runner under emulation

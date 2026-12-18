@@ -1,7 +1,5 @@
-# a server puts its web services behind caddy and lists them on a homepage
+# a server puts its web services behind kudzu, which gives each one a name and
+# lists them on a dashboard
 {
-  requires.server = [
-    "caddy"
-    "homepage"
-  ];
+  requires.server = [ "kudzu-trellis" ];
 }

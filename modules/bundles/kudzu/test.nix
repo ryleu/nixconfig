@@ -22,6 +22,7 @@ in
               imports = [
                 parts.kudzu-serve
                 parts.kudzu-updater
+                parts.kudzu-trellis-dns
               ];
 
               networking.firewall.allowedTCPPorts = [ 443 ];
@@ -29,20 +30,30 @@ in
               services.kudzu = {
                 serve = {
                   enable = true;
-                  name = "server";
                   domain = "kudzu.test";
+                  checkName = "kudzu-check";
                   runners = [ "runner" ];
                   tls = "issuer internal";
-                  shortNames = true;
-                  root = "localhost:8000";
                   sites = {
-                    app.upstream = "localhost:8000";
-                    spread.upstream = "localhost:8000";
-                    pathed = {
+                    app = {
                       upstream = "localhost:8000";
-                      redirectTo = "/_/pathed/";
+                      exposed = true;
                     };
+                    spread = {
+                      upstream = "localhost:8000";
+                      exposed = true;
+                    };
+                    # for the tailnet only
+                    private.upstream = "localhost:8000";
                   };
+                };
+                # stands in for the tailnet. the name is one the runner's
+                # dns part of the test does not use
+                trellisDns = {
+                  enable = true;
+                  interface = "eth1";
+                  upstream = [ ];
+                  answers."private.kudzu.test" = [ "100.64.0.9" ];
                 };
                 updater = {
                   enable = true;
@@ -123,8 +134,6 @@ in
                   enable = true;
                   routes = {
                     "app.runner.kudzu.test" = [ "${server}:443" ];
-                    "pathed.runner.kudzu.test" = [ "${server}:443" ];
-                    "server.runner.kudzu.test" = [ "${server}:443" ];
                     "kudzu.local" = [ "127.0.0.1:8443" ];
                     # two trellises, and nothing is at the first
                     "spread.runner.kudzu.test" = [
@@ -201,13 +210,15 @@ in
                 out = client.wait_until_succeeds("${curl "app"} https://app.runner.kudzu.test/x")
                 assert "hello from app at /x" in out, out
 
-            with subtest("the server's own name answers with its front page"):
-                out = client.succeed("${curl "server"} https://server.runner.kudzu.test/front")
-                assert "hello from app at /front" in out, out
+            with subtest("a site that is not exposed only answers without a runner in its name"):
+                server.succeed("curl -sS -k --max-time 10 --resolve private.kudzu.test:443:127.0.0.1 https://private.kudzu.test/p | grep 'hello from app at /p'")
+                server.fail("curl -sS -k --max-time 10 --resolve private.runner.kudzu.test:443:127.0.0.1 https://private.runner.kudzu.test/p")
 
-            with subtest("a site that needs its path is sent there"):
-                out = client.succeed("${curl "pathed"} -o /dev/null -w '%{http_code} %{redirect_url}' https://pathed.runner.kudzu.test/")
-                assert out == "302 https://pathed.runner.kudzu.test/_/pathed/", out
+            with subtest("a trellis answers kudzu names over the tailnet, whatever is asked"):
+                out = client.succeed("dig +short +time=2 +tries=1 A private.kudzu.test @${nodes.server.networking.primaryIPAddress}")
+                assert out.strip() == "100.64.0.9", out
+                out = client.succeed("dig +time=2 +tries=1 AAAA private.kudzu.test @${nodes.server.networking.primaryIPAddress}")
+                assert "ANSWER: 0" in out, out
 
             with subtest("the runner does not hold the certificate"):
                 # caddy's internal ca signed what the client sees
