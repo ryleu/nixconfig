@@ -1,8 +1,10 @@
-# every kudzu runner. to add one, add a line and write its card:
+# every kudzu runner. to add one, add a line, deploy the trellises (they
+# answer for the new runner's names), and write its card:
 #
 #   nix run .#kudzu-provision -- runner-02 /dev/<card>
 #
-# then deploy the servers, which answer for the new runner's names
+# `board` is one of the files in modules/bundles/kudzu/boards: rpi4 or
+# opi-zero3
 { lib, ... }:
 let
   runners = {
