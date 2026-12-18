@@ -5,11 +5,8 @@
 # a network opts in by handing out the runner's address as its dns server, or a
 # single device by setting it by hand
 #
-# a plain nixos module with its own options. the kudzu bundle fills them in
-{ config, ... }:
-let
-  inherit (config.helpers) kudzuLanAddress;
-in
+# a plain nixos module with its own options. kudzu-runner fills them in
+{ inputs, ... }:
 {
   flake.modules.nixos.kudzu-dns =
     {
@@ -20,45 +17,8 @@ in
     }:
     let
       cfg = config.services.kudzu.dns;
+      packages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
       dir = "/run/kudzu-dns";
-
-      # keeps the names on the runner's current lan address, and the first
-      # upstream on the lan's own router so names only it knows still resolve
-      track = pkgs.writeShellApplication {
-        name = "kudzu-dns-track";
-        runtimeInputs = with pkgs; [
-          (kudzuLanAddress pkgs)
-          coreutils
-          systemd
-        ];
-        text = ''
-          names=(${lib.escapeShellArgs cfg.names})
-          fallback=(${lib.escapeShellArgs cfg.fallback})
-
-          last=
-          while true; do
-            now=$(kudzu-lan-address)
-            if [ -n "$now" ] && [ "$now" != "$last" ]; then
-              read -r address _ gateway <<<"$now"
-
-              for name in "''${names[@]}"; do echo "$address $name"; done > ${dir}/hosts.new
-              {
-                [ -z "$gateway" ] || echo "nameserver $gateway"
-                for server in "''${fallback[@]}"; do echo "nameserver $server"; done
-              } > ${dir}/upstream.new
-              mv ${dir}/hosts.new ${dir}/hosts
-              mv ${dir}/upstream.new ${dir}/upstream
-
-              # dnsmasq reads the names again on a hangup, and watches the
-              # upstream file by itself
-              systemctl kill --signal=HUP dnsmasq.service 2>/dev/null || true
-              echo "answering ''${#names[@]} names with $address, passing the rest to ''${gateway:-the fallbacks}"
-              last=$now
-            fi
-            sleep 2
-          done
-        '';
-      };
     in
     {
       options.services.kudzu.dns = {
@@ -129,8 +89,13 @@ in
           description = "Keep kudzu's DNS answers on the runner's LAN address";
           wantedBy = [ "multi-user.target" ];
           after = [ "systemd-tmpfiles-setup.service" ];
+          environment = {
+            KUDZU_DNS_DIR = dir;
+            KUDZU_DNS_NAMES = lib.concatStringsSep " " cfg.names;
+            KUDZU_DNS_FALLBACK = lib.concatStringsSep " " cfg.fallback;
+          };
           serviceConfig = {
-            ExecStart = lib.getExe track;
+            ExecStart = lib.getExe packages.kudzu-dns-track;
             Restart = "always";
             RestartSec = 2;
           };

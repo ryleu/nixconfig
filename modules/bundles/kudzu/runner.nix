@@ -19,6 +19,7 @@ in
     "kudzu-router"
     "kudzu-reporter"
     "kudzu-portal"
+    "kudzu-mdns"
     "kudzu-dns"
   ];
 

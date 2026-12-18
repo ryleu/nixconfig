@@ -5,7 +5,7 @@
 # a name can have more than one trellis behind it. each connection picks one
 # at random, and moves to another when the one it picked does not answer
 #
-# a plain nixos module with its own options. the kudzu bundle fills them in
+# a plain nixos module with its own options. kudzu-runner fills them in
 {
   flake.modules.nixos.kudzu-router =
     { config, lib, ... }:

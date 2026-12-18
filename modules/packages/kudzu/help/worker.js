@@ -3,7 +3,7 @@
 // no record of its own with this. a device that does use a runner never gets
 // here: the runner answers the name itself
 //
-// put in place by ./deploy.sh
+// put in place by kudzu-help-deploy
 
 const escape = (text) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

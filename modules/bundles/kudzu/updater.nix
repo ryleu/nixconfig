@@ -3,6 +3,7 @@
 # run on more than one server
 #
 # a plain nixos module with its own options. kudzu-trellis fills them in
+{ inputs, ... }:
 {
   flake.modules.nixos.kudzu-updater =
     {
@@ -13,6 +14,7 @@
     }:
     let
       cfg = config.services.kudzu.updater;
+      packages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
     in
     {
       options.services.kudzu.updater = {
@@ -72,7 +74,7 @@
             KUDZU_PORT = toString cfg.port;
           };
           serviceConfig = {
-            ExecStart = "${lib.getExe pkgs.python3} ${./updater.py}";
+            ExecStart = lib.getExe packages.kudzu-updater;
             EnvironmentFile = cfg.environmentFile;
             Restart = "on-failure";
             RestartSec = 5;

@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  http://kudzu.local: what a runner shows the lan it is on. lists what the
+  runner serves and says whether its links work on this network.
+
+  the same files on every runner. what differs comes from two files the
+  runner serves beside them: config.json (its name and sites, fixed when the
+  runner is built) and status.json (what it last found on this network)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kudzu</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<h1>kudzu</h1>
+<p class="dim">This network's runner is <strong id="runner">&hellip;</strong>.</p>
+
+<p id="status" class="dim">Checking this network&hellip;</p>
+<p id="setup" class="dim" hidden></p>
+<p id="dashboard" hidden><a>Open the dashboard</a>, which lists everything on the tailnet.</p>
+
+<h2>Services</h2>
+<p id="none" class="dim" hidden>Nothing is shared through this runner yet.</p>
+<ul id="sites"></ul>
+
+<noscript><p class="bad">This page needs JavaScript to list the runner's services.</p></noscript>
+<script src="page.js"></script>
+</body>
+</html>
