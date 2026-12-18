@@ -28,7 +28,7 @@ in
           coreutils
         ];
         text = ''
-          runner=${lib.escapeShellArg cfg.runner}
+          runner='${cfg.runner}'
           domain=${lib.escapeShellArg cfg.domain}
           updaters=(${lib.escapeShellArgs cfg.updaters})
 
