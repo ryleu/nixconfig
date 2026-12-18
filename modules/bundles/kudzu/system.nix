@@ -8,12 +8,6 @@
         "nix-command"
         "flakes"
       ];
-      # lets a dev machine push builds to the runner
-      trusted-users = [
-        "root"
-        "@wheel"
-      ];
-
       connect-timeout = 5;
       fallback = true;
 
@@ -22,14 +16,16 @@
       fsync-store-paths = true;
     };
 
-    # accounts come from the flake only
+    # accounts come from the flake only, and there is one besides root: kudzu,
+    # for looking around on a runner. it has no password and cannot become
+    # root. root is `deploy`'s, with its own key
     users.mutableUsers = false;
-    # the user parts set zsh as the login shell
-    programs.zsh.enable = true;
-
-    home-manager = {
-      useGlobalPkgs = true;
-      useUserPackages = true;
+    users.users.kudzu = {
+      isNormalUser = true;
+      description = "Kudzu";
+      openssh.authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPn/d2gkRPiBxJbFC5PHdusFRH2hA0MpszwLl5xDIppb riley@ryleu.me"
+      ];
     };
 
     # nobody reads the manual on the runner
