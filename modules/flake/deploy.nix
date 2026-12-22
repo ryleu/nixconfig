@@ -1,7 +1,8 @@
 # deploy-rs. push config to another host w rollback
 #
 #   deploy .#obelisk
-#   deploy .#runner-01
+#
+# kudzu runners are not here. they deploy from ../../fleet
 {
   inputs,
   config,
@@ -10,17 +11,13 @@
 }:
 let
   deployable = lib.filterAttrs (_: host: host.parts.server != null) config.hosts;
-  # kudzu runners are built here and pushed. a runner that is not on the
-  # tailnet yet can be reached with `deploy .#<name> --hostname <name>.local`
-  runners = config.helpers.kudzuRunners;
+  # a trellis takes root with the kudzu deploy key, so a deploy to one asks
+  # for no password. the key is at this path on a machine that plugs in
+  # kudzu-deploy-key
+  trellis = host: host.parts.kudzu-trellis != null;
 
-  # runners and trellises take root with the kudzu deploy key, so a deploy to
-  # one asks for no password. the key is at this path on a machine that plugs
-  # in kudzu-deploy-key
-  kudzu = host: host.parts.kudzu-runner != null || host.parts.kudzu-trellis != null;
-
-  # the nodes that are built for a system, so checking on x86 does not build
-  # every arm runner under emulation
+  # the nodes that are built for a system, so checking on one architecture
+  # does not build another's under emulation
   nodesFor =
     system:
     lib.filterAttrs (
@@ -35,22 +32,6 @@ let
     ];
   };
 
-  # deploy-rs's activation helpers, using the deploy-rs binary nixpkgs already
-  # has cached. building deploy-rs itself for arm under emulation takes ages
-  cachedLib =
-    system:
-    (import inputs.nixpkgs {
-      inherit system;
-      overlays = [
-        inputs.deploy-rs.overlays.default
-        (_final: prev: {
-          deploy-rs = {
-            inherit (inputs.nixpkgs.legacyPackages.${system}) deploy-rs;
-            inherit (prev.deploy-rs) lib;
-          };
-        })
-      ];
-    }).deploy-rs.lib;
 in
 {
   flake.deploy = {
@@ -58,33 +39,20 @@ in
     user = "root";
     interactiveSudo = true;
 
-    nodes =
-      lib.mapAttrs (
-        name: host:
-        let
-          system = config.flake.nixosConfigurations.${name};
-        in
-        {
-          # magicdns
-          hostname = name;
-          profiles.system.path =
-            inputs.deploy-rs.lib.${system.pkgs.stdenv.hostPlatform.system}.activate.nixos
-              system;
-        }
-        // lib.optionalAttrs (kudzu host) asRoot
-      ) deployable
-      // lib.mapAttrs (
-        name: host:
-        let
-          system = config.flake.nixosConfigurations.${name};
-        in
-        {
-          # magicdns
-          hostname = name;
-          profiles.system.path = (cachedLib system.pkgs.stdenv.hostPlatform.system).activate.nixos system;
-        }
-        // lib.optionalAttrs (kudzu host) asRoot
-      ) runners;
+    nodes = lib.mapAttrs (
+      name: host:
+      let
+        system = config.flake.nixosConfigurations.${name};
+      in
+      {
+        # magicdns
+        hostname = name;
+        profiles.system.path =
+          inputs.deploy-rs.lib.${system.pkgs.stdenv.hostPlatform.system}.activate.nixos
+            system;
+      }
+      // lib.optionalAttrs (trellis host) asRoot
+    ) deployable;
   };
 
   # make sure all deploy-rs nodes work with nix flake check

@@ -14,13 +14,9 @@
       };
       disk.encrypted = true;
 
-      # serves this machine's sites under kudzu names. runners may reach the
-      # ones in `expose`
-      kudzu-trellis = {
-        address = "100.86.13.121";
-        expose = [ "amp" ];
-        email = "riley@ryleu.me";
-      };
+      # serves this machine's sites under kudzu names. its tailnet address,
+      # and the sites runners may reach, are in fleet/fleet.nix
+      kudzu-trellis.email = "riley@ryleu.me";
 
       amp = {
         lanPorts = [

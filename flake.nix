@@ -83,6 +83,20 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # kudzu itself: its packages, its nixos modules and its tests
+    kudzu = {
+      url = "path:./kudzu";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # the runners and trellises on this tailnet. the runners are built there.
+    # a trellis here is told about the rest by modules/extras/kudzu
+    fleet = {
+      url = "path:./fleet";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.kudzu.follows = "kudzu";
+      inputs.deploy-rs.follows = "deploy-rs";
+    };
+
     # ./modules has flake parts modules
     flake-parts = {
       url = "github:hercules-ci/flake-parts";

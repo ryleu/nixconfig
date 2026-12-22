@@ -274,6 +274,28 @@
         "type": "github"
       }
     },
+    "fleet": {
+      "inputs": {
+        "deploy-rs": [
+          "deploy-rs"
+        ],
+        "kudzu": [
+          "kudzu"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./fleet",
+        "type": "path"
+      },
+      "original": {
+        "path": "./fleet",
+        "type": "path"
+      },
+      "parent": []
+    },
     "fromYaml": {
       "flake": false,
       "locked": {
@@ -403,6 +425,22 @@
         "repo": "Jovian-NixOS",
         "type": "github"
       }
+    },
+    "kudzu": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "path": "./kudzu",
+        "type": "path"
+      },
+      "original": {
+        "path": "./kudzu",
+        "type": "path"
+      },
+      "parent": []
     },
     "lanzaboote": {
       "inputs": {
@@ -584,10 +622,12 @@
         "disko": "disko",
         "firefox-addons": "firefox-addons",
         "flake-parts": "flake-parts",
+        "fleet": "fleet",
         "hardware": "hardware",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
         "jovian": "jovian",
+        "kudzu": "kudzu",
         "lanzaboote": "lanzaboote",
         "mcwall": "mcwall",
         "nixpkgs": "nixpkgs_3",

@@ -26,7 +26,7 @@ any moment in time. here's a list:
 - [`obelisk`](../modules/hosts/obelisk) (formerly `rectangle`)
   - custom build: AM4 platform, ryzen 5800X, rx7600xt
   - headless server
-- [`runner-01`](../modules/hosts/runners.nix) (formerly `cairn`)
+- [`runner-01`](../fleet/fleet.nix) (formerly `cairn`)
   - Raspberry Pi 4B
   - the development kudzu runner
 - [`stela`](../modules/hosts/stela) (formerly `ethernet-port`)

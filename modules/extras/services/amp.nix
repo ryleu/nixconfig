@@ -1,7 +1,7 @@
 # cubecoders AMP game server panel
 # https://github.com/MitchTalmadge/AMP-dockerized
 {
-  requires.amp = [ "kudzu" ];
+  requires.amp = [ "kudzu-trellis" ];
 
   settings.amp =
     { lib, ... }:
@@ -84,11 +84,8 @@
         extraOptions = [ "--network=host" ];
       };
 
-      parts.kudzu.sites.amp = {
-        upstream = "localhost:${toString amp.webPort}";
-        description = "Game server panel";
-        icon = "mdi-gamepad-variant";
-      };
+      # the fleet describes it and lets runners reach it
+      services.kudzu.trellis.sites.amp.upstream = "localhost:${toString amp.webPort}";
 
       networking.firewall = {
         allowedTCPPortRanges = amp.lanPorts;
