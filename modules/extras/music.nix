@@ -1,16 +1,23 @@
 { inputs, ... }:
 {
-  flake.modules.nixos.music = { ... }:
-  {
-systemd.tmpfiles.rules = [
-  "d  /srv/music 2775 root users - -"
-  "A+ /srv/music -    -    -     - group:users:rwx,default:group:users:rwx"
-];
+  flake.modules.nixos.music = _: {
+    systemd.tmpfiles.rules = [
+      "d  /srv/music 2775 root users - -"
+      "A+ /srv/music -    -    -     - group:users:rwx,default:group:users:rwx"
+    ];
+    boot.blacklistedKernelModules = [ "apple_mfi_fastcharge" ];
+    # innioasis Y1 flashing mode
+    services.udev.extraRules = ''
+      SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="0003", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{MTP_NO_PROBE}="1", ENV{BRLTTY_DEVICE_IGNORE}="1"
+      SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="2000", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{MTP_NO_PROBE}="1", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1"
+      SUBSYSTEM=="tty", ATTRS{idVendor}=="0e8d", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1"
+    '';
   };
   flake.modules.homeManager.music =
     { pkgs, ... }:
     let
-      sustain = {
+      sustain =
+        {
           lib,
           rustPlatform,
           fetchFromGitHub,
