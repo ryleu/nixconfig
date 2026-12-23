@@ -220,8 +220,8 @@ hl.gesture({
 })
 
 -- app runner
-hl.bind("SUPER + R", hl.dsp.exec_cmd("@rofi@ -show drun"))
-hl.bind("SUPER + SHIFT + code:201", hl.dsp.exec_cmd("@rofi@ -show drun"))
+hl.bind("SUPER + R", hl.dsp.exec_cmd("@fuzzel@"))
+hl.bind("SUPER + SHIFT + code:201", hl.dsp.exec_cmd("@fuzzel@"))
 
 -- monitor control
 hl.bind("SUPER + M", hl.dsp.exec_cmd("@kitty@ -o confirm_os_window_close=0 --name Hyprmon @hyprmon@", { float = true }))

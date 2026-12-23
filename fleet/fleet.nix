@@ -29,12 +29,17 @@
   };
 
   runners = {
-    # the raspberry pi 4b on the desk
-    runner-01 = {
+    # riley's pi 4b @ home
+    vine-mountain = {
       board = "rpi4";
       stateVersion = "26.11";
       wifi = true;
       cableAddress = "192.168.7.4/24";
+    };
+    # wyatt's pi 4b @ home
+    vine-valley = {
+      board = "rpi4";
+      stateVersion = "26.11";
     };
   };
 }

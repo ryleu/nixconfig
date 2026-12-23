@@ -6,10 +6,10 @@
   };
 
   flake.modules.homeManager.desktop = {
-    # auto mount devices
+    # notify about devices, but leave mounting to me
     services.udiskie = {
       enable = true;
-      automount = true;
+      automount = false;
       notify = true;
       tray = "never";
     };
