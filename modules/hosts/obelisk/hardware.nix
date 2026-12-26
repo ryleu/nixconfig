@@ -1,4 +1,4 @@
-# hardware-specific config for obelisk: AM4, ryzen 5800X, rx7600xt
+# hardware-specific config for obelisk: AM4, ryzen 5800X, rtx 3050 6GB
 { inputs, ... }:
 {
   hosts.obelisk.modules = [
@@ -25,6 +25,20 @@
 
         nixpkgs.hostPlatform = "x86_64-linux";
         hardware.cpu.amd.updateMicrocode = true;
+
+        # nvidia's driver (does not imply xserver)
+        services.xserver.videoDrivers = [ "nvidia" ];
+        hardware.graphics.enable = true;
+        hardware.nvidia = {
+          # yippie foss
+          open = true;
+          # no display
+          nvidiaPersistenced = true;
+          nvidiaSettings = false;
+        };
+
+        # lets containers use the card via podman run --device nvidia.com/gpu=all
+        hardware.nvidia-container-toolkit.enable = true;
 
         # a server never sleeps
         systemd.targets = {
