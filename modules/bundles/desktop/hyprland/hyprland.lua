@@ -88,8 +88,20 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 1, bezier = "standar
 -- both ways a special workspace moves, in one go. the style gets swapped
 -- for a moment when flipping between magic workspaces
 local function special_animation(style_in, style_out)
-    hl.animation({ leaf = "specialWorkspaceIn", enabled = true, speed = 1, bezier = "emphasizedAccel", style = style_in })
-    hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 1, bezier = "emphasizedAccel", style = style_out })
+    hl.animation({
+        leaf = "specialWorkspaceIn",
+        enabled = true,
+        speed = 1,
+        bezier = "emphasizedAccel",
+        style = style_in,
+    })
+    hl.animation({
+        leaf = "specialWorkspaceOut",
+        enabled = true,
+        speed = 1,
+        bezier = "emphasizedAccel",
+        style = style_out,
+    })
 end
 -- drops in from the top, and leaves the same way
 special_animation("slidevert top", "slidevert bottom")
