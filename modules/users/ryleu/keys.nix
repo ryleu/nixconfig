@@ -6,10 +6,7 @@
     programs.ssh.settings."github.com" = {
       HostName = "github.com";
       User = "git";
-      IdentityFile = [
-        "~/.ssh/github"
-        "~/.ssh/old/github"
-      ];
+      IdentityFile = "~/.ssh/github";
       IdentitiesOnly = true;
     };
   };
@@ -27,8 +24,6 @@
     {
       sops.secrets = {
         github-key-ryleu = mine "ryleu-github-key" "/home/ryleu/.ssh/github";
-        # TODO: drop once github has the new key
-        github-key-old-ryleu = mine "ryleu-github-key-old" "/home/ryleu/.ssh/old/github";
       };
     };
   flake.modules.homeManager.ryleu-keys =
@@ -52,25 +47,20 @@
           "monument.lan" = {
             HostName = "192.168.1.210";
             User = "truenas_admin";
-            IdentityFile = [
-              "~/.ssh/monument"
-              "~/.ssh/old/monument"
-            ];
+            IdentityFile = "~/.ssh/monument";
             IdentitiesOnly = true;
           };
 
           "clucky" = {
             HostName = "192.168.1.69";
             User = "clucky";
+            IdentityFile = "~/.ssh/id_ed25519";
           };
 
           "spotipi" = {
             HostName = "spotipi";
             User = "ryleu";
-            IdentityFile = [
-              "~/.ssh/github"
-              "~/.ssh/old/github"
-            ];
+            IdentityFile = "~/.ssh/spotipi";
             IdentitiesOnly = true;
           };
         };
@@ -97,12 +87,13 @@
         monument-key-ryleu = mine "monument-key" "/home/ryleu/.ssh/monument";
         cosign-key-ryleu = mine "cosign-key" "/home/ryleu/.cosign/cosign.key";
 
-        # TODO: the keys from before the rotation, which anyone who breaks a
-        # curve can read out of the old git history. each one goes once its
-        # host has the new key and has forgotten this one
+        # keys from before the rotation, which anyone who breaks a curve can
+        # read out of the old git history. clucky and spotipi were not
+        # changed, so these two still open them, and nothing else
         id_ed25519-key-ryleu = mine "id-key-old" "/home/ryleu/.ssh/id_ed25519";
+        spotipi-key-ryleu = mine "spotipi-key" "/home/ryleu/.ssh/spotipi";
+        # TODO: drop once redoak has the new key
         redoak-key-old-ryleu = mine "redoak-key-old" "/home/ryleu/.ssh/old/redoak";
-        monument-key-old-ryleu = mine "monument-key-old" "/home/ryleu/.ssh/old/monument";
       };
     };
 }

@@ -9,10 +9,7 @@
           "gitlab.com" = {
             HostName = "gitlab.com";
             User = "git";
-            IdentityFile = [
-              "~/.ssh/id_mldsa44_ed25519"
-              "~/.ssh/id_ed25519"
-            ];
+            IdentityFile = "~/.ssh/id_mldsa44_ed25519";
             IdentitiesOnly = true;
           };
         };
@@ -32,8 +29,6 @@
     {
       sops.secrets = {
         id-key-wyleu = mine "id-key" "/home/wyleu/.ssh/id_mldsa44_ed25519";
-        # TODO: drop once gitlab has the new key
-        id_ed25519-key-wyleu = mine "id-key-old" "/home/wyleu/.ssh/id_ed25519";
       };
     };
 }
