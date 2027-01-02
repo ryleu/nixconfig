@@ -2,6 +2,9 @@
   description = "Configuration flake for ryleu's machines";
 
   inputs = {
+    # allow submodules like ./secrets/
+    self.submodules = true;
+
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     # provides openssl 3.0 for the horizon client's opensc pkcs11 module
