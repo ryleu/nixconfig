@@ -37,14 +37,16 @@
         minecraft = { };
         ebooks = { };
         cache-push = { };
-        syncthing = {
-          # TODO: migrate to new hostname
-          folderName = "ethernet-port";
-          sopsFile = ../../../secrets/ryleu.yaml;
-          cert = "syncthing-cert-stela";
-          key = "syncthing-key-stela";
-          password = "syncthing-password";
-        };
+        # TODO: off until monument is set up again. it needs a new
+        # certificate, key and folder password in secrets/ryleu.yaml first
+        # syncthing = {
+        #   # TODO: migrate to new hostname
+        #   folderName = "ethernet-port";
+        #   sopsFile = ../../../secrets/ryleu.yaml;
+        #   cert = "syncthing-cert-stela";
+        #   key = "syncthing-key-stela";
+        #   password = "syncthing-password";
+        # };
       };
 
       # work account

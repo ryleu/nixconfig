@@ -1,18 +1,18 @@
-# the ssh client: one agent per user and the settings every host entry
-# shares. each user's own host entries are in modules/users/<name>/keys.nix
+# base config for ssh client. further config is per-user
 {
   flake.modules.homeManager.base = {
-    # the user-level agent, not programs.ssh.startAgent: this one also puts
-    # SSH_AUTH_SOCK into the systemd user environment, so graphical apps see
-    # the agent and not just shells
+    # use the user-level agent, not the system one
     services.ssh-agent.enable = true;
 
     programs.ssh = {
       enable = true;
       enableDefaultConfig = false;
+      # only use hybrid keys. https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
       extraConfig = ''
         PreferredAuthentications publickey,password
         IdentitiesOnly true
+        KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+        IdentityFile ~/.ssh/id_mldsa44_ed25519
         IdentityFile ~/.ssh/id_ed25519
       '';
       settings."*" = {

@@ -21,7 +21,29 @@
       openssh = {
         enable = true;
         ports = [ 22 ];
+        # clients can check w. post-quantum keys as well
+        hostKeys = [
+          {
+            type = "mldsa44-ed25519";
+            path = "/etc/ssh/ssh_host_mldsa44_ed25519_key";
+          }
+          {
+            type = "ed25519";
+            path = "/etc/ssh/ssh_host_ed25519_key";
+          }
+          {
+            type = "rsa";
+            bits = 8192; # bigger is better
+            path = "/etc/ssh/ssh_host_rsa_key";
+          }
+        ];
         settings = {
+          # only allow post-quantum hybrid keys
+          KexAlgorithms = [
+            "mlkem768x25519-sha256"
+            "sntrup761x25519-sha512"
+            "sntrup761x25519-sha512@openssh.com"
+          ];
           PasswordAuthentication = false;
           AllowUsers = [
             "ryleu"

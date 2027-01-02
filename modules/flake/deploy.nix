@@ -29,6 +29,10 @@ let
     sshOpts = [
       "-i"
       "/run/secrets/kudzu-deploy-key"
+      # TODO: the key from before the rotation, for machines that have not
+      # been deployed since
+      "-i"
+      "/run/secrets/kudzu-deploy-key-old"
     ];
   };
 
