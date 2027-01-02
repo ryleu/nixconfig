@@ -28,7 +28,7 @@ let
     interactiveSudo = false;
     sshOpts = [
       "-i"
-      "/run/agenix/kudzu-deploy-key"
+      "/run/secrets/kudzu-deploy-key"
     ];
   };
 

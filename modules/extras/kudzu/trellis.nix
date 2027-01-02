@@ -30,13 +30,21 @@
   flake.modules.nixos.kudzu-trellis =
     { config, ... }:
     let
-      token = config.age.secrets.kudzu-cloudflare-env;
+      token = config.sops.secrets.kudzu-cloudflare-env;
     in
     {
       imports = [ inputs.kudzu.nixosModules.trellis ];
 
-      # CLOUDFLARE_API_TOKEN, for the dns updater and caddy's dns challenge
-      age.secrets.kudzu-cloudflare-env.file = ../../../secrets/kudzu-cloudflare-env.age;
+      # CLOUDFLARE_API_TOKEN, for the dns updater and caddy's dns challenge.
+      # both read it into their environment when they start, so a new token
+      # means nothing to them until they are started again
+      sops.secrets.kudzu-cloudflare-env = {
+        sopsFile = ../../../secrets/obelisk.yaml;
+        restartUnits = [
+          "caddy.service"
+          "kudzu-updater.service"
+        ];
+      };
 
       services.kudzu = {
         inherit (inputs.fleet) fleet;
@@ -45,13 +53,6 @@
           inherit (config.parts.kudzu-trellis) email;
           environmentFile = token.path;
         };
-      };
-
-      # both read the token into their environment when they start, so a new
-      # token means nothing to them until they are started again
-      systemd.services = {
-        caddy.restartTriggers = [ token.file ];
-        kudzu-updater.restartTriggers = [ token.file ];
       };
     };
 }

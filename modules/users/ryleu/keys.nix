@@ -12,10 +12,11 @@
   };
 
   flake.modules.nixos.ryleu-github-key = {
-    age.secrets.github-key-ryleu = {
-      file = ../../../secrets/ryleu-github-key.age;
+    sops.secrets.github-key-ryleu = {
+      sopsFile = ../../../secrets/obelisk.yaml;
+      key = "ryleu-github-key";
       path = "/home/ryleu/.ssh/github";
-      mode = "600";
+      mode = "0600";
       owner = "ryleu";
       group = "users";
     };
@@ -72,50 +73,56 @@
 
   flake.modules.nixos.ryleu-keys =
     let
-      secrets = ../../../secrets;
+      sopsFile = ../../../secrets/ryleu.yaml;
     in
     {
-      # user-specific agenix config
-      age.secrets = {
+      # user-specific sops config
+      sops.secrets = {
         id_ed25519-key-ryleu = {
-          file = secrets + "/ryleu-id_ed25519-key.age";
+          inherit sopsFile;
+          key = "id_ed25519-key";
           path = "/home/ryleu/.ssh/id_ed25519";
-          mode = "600";
+          mode = "0600";
           owner = "ryleu";
           group = "users";
         };
         redoak-key-ryleu = {
-          file = secrets + "/ryleu-redoak-key.age";
+          inherit sopsFile;
+          key = "redoak-key";
           path = "/home/ryleu/.ssh/redoak";
-          mode = "600";
+          mode = "0600";
           owner = "ryleu";
           group = "users";
         };
         monument-key-ryleu = {
-          file = secrets + "/ryleu-monument-key.age";
+          inherit sopsFile;
+          key = "monument-key";
           path = "/home/ryleu/.ssh/monument";
-          mode = "600";
+          mode = "0600";
           owner = "ryleu";
           group = "users";
         };
         proxy-key-ryleu = {
-          file = secrets + "/ryleu-proxy-key.age";
+          inherit sopsFile;
+          key = "proxy-key";
           path = "/home/ryleu/.ssh/proxy";
-          mode = "600";
+          mode = "0600";
           owner = "ryleu";
           group = "users";
         };
         ripi-key-ryleu = {
-          file = secrets + "/ryleu-ripi-key.age";
+          inherit sopsFile;
+          key = "ripi-key";
           path = "/home/ryleu/.ssh/ripi";
-          mode = "600";
+          mode = "0600";
           owner = "ryleu";
           group = "users";
         };
         cosign-key-ryleu = {
-          file = secrets + "/ryleu-cosign-key.age";
+          inherit sopsFile;
+          key = "cosign-key";
           path = "/home/ryleu/.cosign/cosign.key";
-          mode = "600";
+          mode = "0600";
           owner = "ryleu";
           group = "users";
         };

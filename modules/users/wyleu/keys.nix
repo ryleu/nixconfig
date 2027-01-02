@@ -17,10 +17,11 @@
     };
 
   flake.modules.nixos.wyleu-keys = {
-    age.secrets.id_ed25519-key-wyleu = {
-      file = ../../../secrets/wyleu-id_ed25519-key.age;
+    sops.secrets.id_ed25519-key-wyleu = {
+      sopsFile = ../../../secrets/wyleu.yaml;
+      key = "id_ed25519-key";
       path = "/home/wyleu/.ssh/id_ed25519";
-      mode = "600";
+      mode = "0600";
       owner = "wyleu";
       group = "users";
     };

@@ -19,7 +19,7 @@
             --max-time 30 --retry 3 \
             --header "Title: $1" --header "Priority: high" \
             --data-binary @- \
-            "$(${pkgs.coreutils}/bin/cat ${config.age.secrets.obelisk-ntfy-url.path})" \
+            "$(${pkgs.coreutils}/bin/cat ${config.sops.secrets.obelisk-ntfy-url.path})" \
             > /dev/null
         '';
 
@@ -29,7 +29,10 @@
         '';
       in
       {
-        age.secrets.obelisk-ntfy-url.file = ../../../secrets/obelisk-ntfy-url.age;
+        sops.secrets.obelisk-ntfy-url = {
+          sopsFile = ../../../secrets/obelisk.yaml;
+          key = "ntfy-url";
+        };
 
         environment.systemPackages = [ pkgs.smartmontools ];
 

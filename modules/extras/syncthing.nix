@@ -6,7 +6,7 @@
       secret =
         description:
         lib.mkOption {
-          type = lib.types.path;
+          type = lib.types.str;
           inherit description;
         };
     in
@@ -25,9 +25,13 @@
         };
 
         # https://wiki.nixos.org/wiki/Syncthing#Declarative_node_IDs
-        cert = secret "The age file containing the certificate.";
-        key = secret "The age file containing the key for the certificate.";
-        password = secret "The age file containing the password for the encrypted folder.";
+        sopsFile = lib.mkOption {
+          type = lib.types.path;
+          description = "The sops file the three secrets below are in.";
+        };
+        cert = secret "The key in the sops file that holds the certificate.";
+        key = secret "The key in the sops file that holds the key for the certificate.";
+        password = secret "The key in the sops file that holds the password for the encrypted folder.";
       };
     };
 
@@ -41,7 +45,7 @@
       hostname = osConfig.networking.hostName;
       user = config.home.username;
       home = config.home.homeDirectory;
-      inherit (osConfig.age) secrets;
+      inherit (osConfig.sops) secrets;
       folderName =
         if config.parts.syncthing.folderName != null then config.parts.syncthing.folderName else hostname;
     in
@@ -108,7 +112,7 @@
       };
     };
 
-  # declare agenix secrets
+  # declare sops secrets
   flake.modules.nixos.syncthing =
     { config, lib, ... }:
     let
@@ -117,9 +121,10 @@
       secretsFor =
         name: user:
         let
-          mine = file: {
-            inherit file;
-            mode = "600";
+          mine = key: {
+            inherit (user.parts.syncthing) sopsFile;
+            inherit key;
+            mode = "0600";
             owner = name;
             group = "users";
           };
@@ -131,6 +136,6 @@
         };
     in
     {
-      age.secrets = lib.concatMapAttrs secretsFor users;
+      sops.secrets = lib.concatMapAttrs secretsFor users;
     };
 }

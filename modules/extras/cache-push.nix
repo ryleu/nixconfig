@@ -13,7 +13,7 @@
 
             [servers.redoak]
             endpoint = "https://cache.ryleu.me"
-            token-file = "/run/agenix/attic-token-${user}"
+            token-file = "/run/secrets/attic-token-${user}"
           '';
         }
       )
@@ -22,9 +22,10 @@
   };
 
   flake.modules.nixos.cache-push = {
-    age.secrets.attic-token-ryleu = {
-      file = ../../secrets/ryleu-attic-token.age;
-      mode = "600";
+    sops.secrets.attic-token-ryleu = {
+      sopsFile = ../../secrets/ryleu.yaml;
+      key = "attic-token";
+      mode = "0600";
       owner = "ryleu";
       group = "users";
     };

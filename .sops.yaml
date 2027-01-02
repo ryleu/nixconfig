@@ -1,0 +1,25 @@
+# who can decrypt what
+keys:
+  # list of users
+  - &ryleu ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPn/d2gkRPiBxJbFC5PHdusFRH2hA0MpszwLl5xDIppb
+  - &wyleu ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID3ETWWGQPgH2cNSFvdyo6/kA9Xni/cebIEz8mXqqzYD
+
+  # list of machines
+  - &stela age1je7zhvz6ffsdfgepza3z7dzn430cda7y4sdrknhv396vcnx7mccqkp7y8k
+  - &obelisk age1wrst6s3dx5yehtgyurneqe86nm6c0v9ct4vrvf203tmllvlu49jsem38mh
+
+# one file per set, stela can decrypt all secrets
+creation_rules:
+  # obelisk
+  - path_regex: ^secrets/obelisk\.yaml$
+    age: [*ryleu, *stela, *obelisk]
+
+  # kudzu deploy key
+  - path_regex: ^secrets/deploy\.yaml$
+    age: [*ryleu, *wyleu, *stela]
+
+  - path_regex: ^secrets/wyleu\.yaml$
+    age: [*wyleu, *stela]
+
+  - path_regex: ^secrets/ryleu\.yaml$
+    age: [*ryleu, *stela]

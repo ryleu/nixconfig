@@ -27,8 +27,8 @@
     hardware.url = "github:nixos/nixos-hardware";
 
     # secrets
-    agenix = {
-      url = "github:ryantm/agenix";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

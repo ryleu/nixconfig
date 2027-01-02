@@ -40,9 +40,10 @@
         syncthing = {
           # TODO: migrate to new hostname
           folderName = "ethernet-port";
-          cert = ../../../secrets/ryleu-syncthing-cert-stela.age;
-          key = ../../../secrets/ryleu-syncthing-key-stela.age;
-          password = ../../../secrets/ryleu-syncthing-password.age;
+          sopsFile = ../../../secrets/ryleu.yaml;
+          cert = "syncthing-cert-stela";
+          key = "syncthing-key-stela";
+          password = "syncthing-password";
         };
       };
 

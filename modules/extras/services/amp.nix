@@ -47,7 +47,7 @@
     in
     {
       # default admin password
-      age.secrets.amp-env.file = ../../../secrets/obelisk-amp-env.age;
+      sops.secrets.amp-env.sopsFile = ../../../secrets/obelisk.yaml;
 
       # service user for running the container
       users.users.amp = {
@@ -79,7 +79,7 @@
           GID = toString config.users.groups.amp.gid;
           PORT = toString amp.webPort;
         };
-        environmentFiles = [ config.age.secrets.amp-env.path ];
+        environmentFiles = [ config.sops.secrets.amp-env.path ];
         # host MAC address now
         extraOptions = [ "--network=host" ];
       };
