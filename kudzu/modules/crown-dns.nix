@@ -1,13 +1,13 @@
-# a trellis answers dns for the kudzu names over the tailnet, so a device on
-# the tailnet reaches <site>.<domain> with no runner near it. the tailnet has
+# a crown answers dns for the kudzu names over the tailnet, so a device on
+# the tailnet reaches <site>.<domain> with no vine near it. the tailnet has
 # to send that domain's questions here: in the tailscale admin console, add
 # this machine as a nameserver restricted to the domain (split dns)
 { config, lib, ... }:
 let
-  cfg = config.services.kudzu.trellisDns;
+  cfg = config.services.kudzu.crownDns;
 in
 {
-  options.services.kudzu.trellisDns = {
+  options.services.kudzu.crownDns = {
     enable = lib.mkEnableOption "answering kudzu names over the tailnet";
     answers = lib.mkOption {
       type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);

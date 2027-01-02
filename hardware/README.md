@@ -30,7 +30,7 @@ any moment in time. here's a list:
   - headless server
 - [`runner-01`](../fleet/fleet.nix) (was once called `cairn`)
   - Raspberry Pi 4B
-  - the development kudzu runner
+  - the development kudzu vine
 - [`stela`](../modules/hosts/stela) (formerly `ethernet-port`)
   - Thinkpad P14 Gen 6 AMD
 

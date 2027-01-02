@@ -1,4 +1,4 @@
-# a fleet: the runners and trellises that work together, and what they all
+# a fleet: the vines and crowns that work together, and what they all
 # have to agree on. every machine in it is handed the same one, as
 # services.kudzu.fleet
 #
@@ -23,7 +23,7 @@ let
       type = t.bool;
       default = true;
       description = ''
-        Whether runners may reach the site. Anyone on a runner's lan can
+        Whether vines may reach the site. Anyone on a vine's lan can
         reach an exposed site, so it needs its own login. A site that is not
         exposed is only for the tailnet.
       '';
@@ -32,18 +32,18 @@ let
       type = t.bool;
       default = false;
       description = ''
-        Whether this is one service running on several trellises.
-        Connections for a shared site are spread over every trellis that has
-        it. A site on two trellises is an error unless both say so.
+        Whether this is one service running on several crowns.
+        Connections for a shared site are spread over every crown that has
+        it. A site on two crowns is an error unless both say so.
       '';
     };
   };
 
-  trellis.options = {
+  crown.options = {
     address = lib.mkOption {
       type = t.str;
       example = "100.86.13.121";
-      description = "The trellis's tailnet address. Runners route to it by address, not by name.";
+      description = "The crown's tailnet address. Vines route to it by address, not by name.";
     };
     updaterPort = lib.mkOption {
       type = t.port;
@@ -54,23 +54,23 @@ let
       type = t.attrsOf (t.submodule site);
       default = { };
       description = ''
-        The sites on this trellis that the rest of the fleet knows about. The
-        trellis itself says where each one listens. A site it has that is not
-        listed here is for the tailnet only, and only this trellis answers
+        The sites on this crown that the rest of the fleet knows about. The
+        crown itself says where each one listens. A site it has that is not
+        listed here is for the tailnet only, and only this crown answers
         for it.
       '';
     };
   };
 
-  runner.options = {
+  vine.options = {
     board = lib.mkOption {
       type = t.enum boards;
-      description = "What the runner is made of.";
+      description = "What the vine is made of.";
     };
     stateVersion = lib.mkOption {
       type = t.str;
       example = "26.11";
-      description = "The nixos release the runner was first installed with.";
+      description = "The nixos release the vine was first installed with.";
     };
     wifi = lib.mkOption {
       type = t.bool;
@@ -99,44 +99,44 @@ in
       example = "example.com";
       description = ''
         Domain every kudzu name is under: <site>.<domain>, and
-        <site>.<runner>.<domain> on a network that has a runner but does not
+        <site>.<vine>.<domain> on a network that has a vine but does not
         use it for dns.
       '';
     };
     tailnet = lib.mkOption {
       type = t.str;
       example = "example.ts.net";
-      description = "MagicDNS suffix of the tailnet the runners and trellises are on.";
+      description = "MagicDNS suffix of the tailnet the vines and crowns are on.";
     };
     checkName = lib.mkOption {
       type = t.str;
       default = "kudzu-check";
       description = ''
-        <checkName>.<domain> answers a fixed line on every trellis. The
-        kudzu.local page loads it to tell whether a device uses a runner for
+        <checkName>.<domain> answers a fixed line on every crown. The
+        kudzu.local page loads it to tell whether a device uses a vine for
         dns.
       '';
     };
     dashboardName = lib.mkOption {
       type = t.str;
       default = "kudzu";
-      description = "<dashboardName>.<domain> is the dashboard that lists every site. Every trellis serves it.";
+      description = "<dashboardName>.<domain> is the dashboard that lists every site. Every crown serves it.";
     };
     deployKeys = lib.mkOption {
       type = t.listOf t.str;
       default = [ ];
       description = ''
-        Public ssh keys that get in to every runner as root, which is how a
-        deploy reaches one. A runner has no other way in.
+        Public ssh keys that get in to every vine as root, which is how a
+        deploy reaches one. A vine has no other way in.
       '';
     };
-    trellises = lib.mkOption {
-      type = t.attrsOf (t.submodule trellis);
+    crowns = lib.mkOption {
+      type = t.attrsOf (t.submodule crown);
       default = { };
       description = "The machines that serve sites, by name.";
     };
-    runners = lib.mkOption {
-      type = t.attrsOf (t.submodule runner);
+    vines = lib.mkOption {
+      type = t.attrsOf (t.submodule vine);
       default = { };
       description = "The machines that sit on other people's lans, by the name each has on the tailnet.";
     };

@@ -1,5 +1,5 @@
-# the runner tells the dns updaters which lan address it has, and whether the
-# lan's own resolver will hand that address back for the runner's name
+# the vine tells the dns updaters which lan address it has, and whether the
+# lan's own resolver will hand that address back for the vine's name
 #
 # the program is the kudzu-report package
 {
@@ -14,15 +14,15 @@ let
 in
 {
   options.services.kudzu.reporter = {
-    enable = lib.mkEnableOption "reporting the runner's lan address";
-    runner = lib.mkOption {
+    enable = lib.mkEnableOption "reporting the vine's lan address";
+    vine = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
-      description = "This runner's name, as it appears in its hostnames.";
+      description = "This vine's name, as it appears in its hostnames.";
     };
     domain = lib.mkOption {
       type = lib.types.str;
-      description = "Domain the runner's hostnames are under.";
+      description = "Domain the vine's hostnames are under.";
     };
     updaters = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -43,11 +43,11 @@ in
 
   config = lib.mkIf cfg.enable {
     systemd.services.kudzu-report = {
-      description = "Report this runner's lan address";
+      description = "Report this vine's lan address";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       environment = {
-        KUDZU_RUNNER = cfg.runner;
+        KUDZU_VINE = cfg.vine;
         KUDZU_DOMAIN = cfg.domain;
         KUDZU_UPDATERS = lib.concatStringsSep " " cfg.updaters;
         KUDZU_STATUS_FILE = cfg.statusFile;

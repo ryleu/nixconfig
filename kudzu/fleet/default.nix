@@ -1,13 +1,13 @@
-# turns a fleet into everything that is built from one: each runner's system
+# turns a fleet into everything that is built from one: each vine's system
 # and sd card image, and the nodes to deploy them to
 #
 #   kudzu.lib.mkFleet {
 #     fleet = import ./fleet.nix;      # what ./options.nix describes
 #     deploy-rs = inputs.deploy-rs;    # leave out for no deploy nodes
-#     modules = [ ];                   # more for every runner
+#     modules = [ ];                   # more for every vine
 #   }
 #
-# gives { fleet, nixosConfigurations, packages, deploy }. a trellis is not
+# gives { fleet, nixosConfigurations, packages, deploy }. a crown is not
 # built here: it is somebody's server, with a configuration of its own, that
 # sets services.kudzu.fleet to the same fleet
 { nixpkgs, nixosModules }:
@@ -31,27 +31,27 @@ let
     }).config;
 
   system =
-    name: runner:
+    name: vine:
     lib.nixosSystem {
       modules = [
-        nixosModules.runner
+        nixosModules.vine
         nixosModules.appliance
-        boards.${runner.board}
+        boards.${vine.board}
         {
           networking.hostName = name;
-          system.stateVersion = runner.stateVersion;
+          system.stateVersion = vine.stateVersion;
           services.kudzu = {
             inherit fleet;
-            runner.enable = true;
-            appliance = { inherit (runner) wifi cableAddress; };
+            vine.enable = true;
+            appliance = { inherit (vine) wifi cableAddress; };
           };
         }
       ]
       ++ modules;
     };
 
-  systems = lib.mapAttrs system cfg.runners;
-  images = lib.filterAttrs (_: runner: runner.config.system.build ? sdImage) systems;
+  systems = lib.mapAttrs system cfg.vines;
+  images = lib.filterAttrs (_: vine: vine.config.system.build ? sdImage) systems;
 
   # deploy-rs's activation helpers, using the deploy-rs binary nixpkgs already
   # has cached. building deploy-rs itself for arm under emulation takes ages
@@ -75,28 +75,28 @@ in
 
   nixosConfigurations = systems;
 
-  # kudzu's own programs, and <runner>-sd-image for every runner whose board
-  # boots from a card. an image is always for the runner's own architecture.
+  # kudzu's own programs, and <vine>-sd-image for every vine whose board
+  # boots from a card. an image is always for the vine's own architecture.
   # it is listed under every system so `nix build` finds it from an x86
   # machine, which builds it through binfmt emulation
   packages = lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
     system:
     import ../packages { pkgs = nixpkgs.legacyPackages.${system}; }
     // lib.mapAttrs' (
-      name: runner: lib.nameValuePair "${name}-sd-image" runner.config.system.build.sdImage
+      name: vine: lib.nameValuePair "${name}-sd-image" vine.config.system.build.sdImage
     ) images
   );
 
   # as root, with one of the fleet's deploy keys. which key is up to the ssh
-  # configuration of whoever deploys. a runner that is not on the tailnet yet
+  # configuration of whoever deploys. a vine that is not on the tailnet yet
   # can be reached with `deploy .#<name> --hostname <name>.local`
   deploy.nodes = lib.optionalAttrs (deploy-rs != null) (
-    lib.mapAttrs (name: runner: {
+    lib.mapAttrs (name: vine: {
       # magicdns
       hostname = name;
       sshUser = "root";
       user = "root";
-      profiles.system.path = activate runner.pkgs.stdenv.hostPlatform.system runner;
+      profiles.system.path = activate vine.pkgs.stdenv.hostPlatform.system vine;
     }) systems
   );
 }

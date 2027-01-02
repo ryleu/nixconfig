@@ -91,8 +91,8 @@
       url = "path:./kudzu";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # the runners and trellises on this tailnet. the runners are built there.
-    # a trellis here is told about the rest by modules/extras/kudzu
+    # the vines and crowns on this tailnet. the vines are built there.
+    # a crown here is told about the rest by modules/extras/kudzu
     fleet = {
       url = "path:./fleet";
       inputs.nixpkgs.follows = "nixpkgs";

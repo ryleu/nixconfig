@@ -1,4 +1,4 @@
-# a runner on an orange pi zero 3 (allwinner h618). wired ethernet only: the
+# a vine on an orange pi zero 3 (allwinner h618). wired ethernet only: the
 # board's wifi chip has no driver in the kernel
 #
 # not booted on a real board yet

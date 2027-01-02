@@ -1,4 +1,4 @@
-# a client, a runner and a server in vms, on one network:
+# a client, a vine and a server in vms, on one network:
 #
 #   nix build .#checks.x86_64-linux.kudzu -L
 #
@@ -15,7 +15,7 @@ pkgs.testers.runNixOSTest {
         imports = [
           modules.serve
           modules.updater
-          modules.trellis-dns
+          modules.crown-dns
         ];
 
         networking.firewall.allowedTCPPorts = [ 443 ];
@@ -25,7 +25,7 @@ pkgs.testers.runNixOSTest {
             enable = true;
             domain = "kudzu.test";
             checkName = "kudzu-check";
-            runners = [ "runner" ];
+            vines = [ "vine" ];
             tls = "issuer internal";
             sites = {
               app = {
@@ -40,9 +40,9 @@ pkgs.testers.runNixOSTest {
               private.upstream = "localhost:8000";
             };
           };
-          # stands in for the tailnet. the name is one the runner's
+          # stands in for the tailnet. the name is one the vine's
           # dns part of the test does not use
-          trellisDns = {
+          crownDns = {
             enable = true;
             interface = "eth1";
             # what public dns would say about the name: somewhere else
@@ -52,26 +52,26 @@ pkgs.testers.runNixOSTest {
           updater = {
             enable = true;
             domain = "kudzu.test";
-            runners = [ "runner" ];
+            vines = [ "vine" ];
             interface = "eth1";
             tailnet = "example.ts.net";
             environmentFile = pkgs.writeText "token" "CLOUDFLARE_API_TOKEN=not-a-real-token";
             apiBase = "http://127.0.0.1:9000";
-            # the runner's address is a machine called runner on this
+            # the vine's address is a machine called vine on this
             # tailnet. every other address is one with the same name
             # that was shared in from another tailnet
             tailscale = pkgs.writeShellScriptBin "tailscale" ''
-              if [ "$3" = ${nodes.runner.networking.primaryIPAddress} ]; then
-                echo '{"Node": {"Name": "runner.example.ts.net."}}'
+              if [ "$3" = ${nodes.vine.networking.primaryIPAddress} ]; then
+                echo '{"Node": {"Name": "vine.example.ts.net."}}'
               else
-                echo '{"Node": {"Name": "runner.elsewhere.ts.net."}}'
+                echo '{"Node": {"Name": "vine.elsewhere.ts.net."}}'
               fi
             '';
           };
         };
 
-        # the lan's own resolver, which the runner passes other names to.
-        # the runner's default route points here
+        # the lan's own resolver, which the vine passes other names to.
+        # the vine's default route points here
         services.dnsmasq = {
           enable = true;
           resolveLocalQueries = false;
@@ -102,7 +102,7 @@ pkgs.testers.runNixOSTest {
         };
       };
 
-    runner =
+    vine =
       { nodes, pkgs, ... }:
       let
         server = nodes.server.networking.primaryIPAddress;
@@ -128,10 +128,10 @@ pkgs.testers.runNixOSTest {
           router = {
             enable = true;
             routes = {
-              "app.runner.kudzu.test" = [ "${server}:443" ];
+              "app.vine.kudzu.test" = [ "${server}:443" ];
               "kudzu.local" = [ "127.0.0.1:8443" ];
-              # two trellises, and nothing is at the first
-              "spread.runner.kudzu.test" = [
+              # two crowns, and nothing is at the first
+              "spread.vine.kudzu.test" = [
                 "192.168.1.250:443"
                 "${server}:443"
               ];
@@ -160,7 +160,7 @@ pkgs.testers.runNixOSTest {
             sites = [
               {
                 name = "app";
-                url = "https://app.runner.kudzu.test/";
+                url = "https://app.vine.kudzu.test/";
                 shortUrl = "https://app.kudzu.test/";
                 description = "An <app> for testing";
               }
@@ -177,10 +177,10 @@ pkgs.testers.runNixOSTest {
           enable = true;
           nssmdns4 = true;
         };
-        # a device that was told to use the runner for dns
-        networking.nameservers = [ nodes.runner.networking.primaryIPAddress ];
+        # a device that was told to use the vine for dns
+        networking.nameservers = [ nodes.vine.networking.primaryIPAddress ];
 
-        # and, for the trellis's dns, the public resolver it passes
+        # and, for the crown's dns, the public resolver it passes
         # other questions to
         services.dnsmasq = {
           enable = true;
@@ -201,7 +201,7 @@ pkgs.testers.runNixOSTest {
   testScript =
     { nodes, ... }:
     ''
-      RUNNER = "${nodes.runner.networking.primaryIPAddress}"
+      VINE = "${nodes.vine.networking.primaryIPAddress}"
       SERVER = "${nodes.server.networking.primaryIPAddress}"
     ''
     + builtins.readFile ./test.py;

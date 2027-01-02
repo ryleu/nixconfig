@@ -5,7 +5,7 @@
 #
 # run by hand from a dev machine when worker.js changes, and after adding a
 # dns record that goes through cloudflare (the orange cloud): until then the
-# new name shows the help page. a trellis's own token is dns only and cannot
+# new name shows the help page. a crown's own token is dns only and cannot
 # do this
 #
 # needs a cloudflare api token in ~/.config/cloudflare/token that can edit the
@@ -42,7 +42,7 @@ cf -X PUT "$api/accounts/$account/workers/scripts/$script" \
 # the wildcard has to go through cloudflare for the worker to see it. 100::
 # is the usual stand-in for "there is no server behind this"
 wildcard=$(jq -nc --arg name "*.$domain" \
-  '{type: "AAAA", name: $name, content: "100::", proxied: true, ttl: 1, comment: "kudzu: help page for names not reached through a runner"}')
+  '{type: "AAAA", name: $name, content: "100::", proxied: true, ttl: 1, comment: "kudzu: help page for names not reached through a vine"}')
 current=$(cf "$api/zones/$zone/dns_records?name=%2A.$domain")
 if [ "$(jq -r 'length' <<<"$current")" = 1 ] \
   && [ "$(jq -r '.[0] | "\(.type) \(.content) \(.proxied)"' <<<"$current")" = "AAAA 100:: true" ]; then

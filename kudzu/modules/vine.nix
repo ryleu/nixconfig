@@ -1,23 +1,23 @@
-# a runner: fills in its router, reporter, kudzu.local page, dns server and
-# first-boot join from the fleet it is in. the sites that trellises expose
-# are what a runner routes
+# a vine: fills in its router, reporter, kudzu.local page, dns server and
+# first-boot join from the fleet it is in. the sites that crowns expose
+# are what a vine routes
 #
 #   services.kudzu.fleet = <the fleet>;
-#   services.kudzu.runner.enable = true;
+#   services.kudzu.vine.enable = true;
 #
 # says nothing about the rest of the machine. ./appliance.nix does
 { config, lib, ... }:
 let
-  cfg = config.services.kudzu.runner;
+  cfg = config.services.kudzu.vine;
   inherit (config.services.kudzu) fleet portal;
   inherit (fleet) domain checkName dashboardName;
   inherit (import ../fleet/lib.nix { inherit lib; } fleet) exposed assertions;
 
   to = site: "${site.address}:443";
-  everyTrellis = lib.mapAttrsToList (_: trellis: "${trellis.address}:443") fleet.trellises;
+  everyCrown = lib.mapAttrsToList (_: crown: "${crown.address}:443") fleet.crowns;
 
-  # with no trellis there is nothing to route to
-  enable = fleet.trellises != { };
+  # with no crown there is nothing to route to
+  enable = fleet.crowns != { };
 in
 {
   imports = [
@@ -30,21 +30,21 @@ in
     ./join.nix
   ];
 
-  options.services.kudzu.runner = {
-    enable = lib.mkEnableOption "being a runner in the fleet";
+  options.services.kudzu.vine = {
+    enable = lib.mkEnableOption "being a vine in the fleet";
     name = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
       defaultText = lib.literalExpression "config.networking.hostName";
-      description = "This runner's name in the fleet, and on the tailnet.";
+      description = "This vine's name in the fleet, and on the tailnet.";
     };
   };
 
   config = lib.mkIf cfg.enable {
     assertions = assertions ++ [
       {
-        assertion = fleet.runners ? ${cfg.name};
-        message = "kudzu: the fleet has no runner called '${cfg.name}', so no trellis would answer for it";
+        assertion = fleet.vines ? ${cfg.name};
+        message = "kudzu: the fleet has no vine called '${cfg.name}', so no crown would answer for it";
       }
     ];
 
@@ -54,31 +54,31 @@ in
       router = {
         inherit enable;
         routes =
-          # with the runner in the name, for a network that only has it
+          # with the vine in the name, for a network that only has it
           # plugged in
           lib.mapAttrs' (name: at: lib.nameValuePair "${name}.${cfg.name}.${domain}" (map to at)) exposed
           # without, for a network that uses it for dns
           // lib.mapAttrs' (name: at: lib.nameValuePair "${name}.${domain}" (map to at)) exposed
-          # every trellis has the dashboard and the check name
+          # every crown has the dashboard and the check name
           // lib.optionalAttrs enable {
-            "${dashboardName}.${domain}" = everyTrellis;
-            "${checkName}.${domain}" = everyTrellis;
+            "${dashboardName}.${domain}" = everyCrown;
+            "${checkName}.${domain}" = everyCrown;
           }
           // {
-            # the one name the runner answers itself
+            # the one name the vine answers itself
             "${portal.name}.local" = [ "127.0.0.1:${toString portal.httpsPort}" ];
           };
       };
       reporter = {
         inherit enable domain;
-        runner = cfg.name;
+        vine = cfg.name;
         updaters = lib.mapAttrsToList (
-          _: trellis: "http://${trellis.address}:${toString trellis.updaterPort}"
-        ) fleet.trellises;
+          _: crown: "http://${crown.address}:${toString crown.updaterPort}"
+        ) fleet.crowns;
       };
       portal = {
         inherit enable domain;
-        runner = cfg.name;
+        vine = cfg.name;
         dnsCheckUrl = "https://${checkName}.${domain}/";
         dashboardUrl = "https://${dashboardName}.${domain}/";
         sites = lib.mapAttrsToList (name: at: {

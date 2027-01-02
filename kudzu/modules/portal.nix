@@ -1,10 +1,10 @@
-# http://kudzu.local: the same name on every lan with a runner. lists what the
-# runner serves and says whether its links work on this network. plain http
+# http://kudzu.local: the same name on every lan with a vine. lists what the
+# vine serves and says whether its links work on this network. plain http
 # and easy to spoof on a lan, so it is a signpost only: it never asks for a
 # login
 #
 # browsers and phones that insist on https get the same page with a
-# certificate the runner signs for itself. nobody can hold a trusted one for a
+# certificate the vine signs for itself. nobody can hold a trusted one for a
 # .local name, so that is a warning to click through, which beats a dead
 # connection. the key is worth nothing to a thief: no device trusts it
 #
@@ -21,10 +21,10 @@ let
   host = "${cfg.name}.local";
   stateDir = "/var/lib/kudzu-portal";
 
-  # what differs from one runner to the next. the page reads it
+  # what differs from one vine to the next. the page reads it
   settings = pkgs.writeText "config.json" (
     builtins.toJSON {
-      inherit (cfg) runner domain sites;
+      inherit (cfg) vine domain sites;
       checkUrl = cfg.dnsCheckUrl;
       inherit (cfg) dashboardUrl;
     }
@@ -48,14 +48,14 @@ in
         that it is the same on every lan.
       '';
     };
-    runner = lib.mkOption {
+    vine = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
-      description = "This runner's name, shown on the page.";
+      description = "This vine's name, shown on the page.";
     };
     domain = lib.mkOption {
       type = lib.types.str;
-      description = "Domain the runner's hostnames are under, named in the page's advice.";
+      description = "Domain the vine's hostnames are under, named in the page's advice.";
     };
     sites = lib.mkOption {
       default = [ ];
@@ -68,7 +68,7 @@ in
             shortUrl = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
-              description = "Where the same thing is on a device that uses the runner for dns.";
+              description = "Where the same thing is on a device that uses the vine for dns.";
             };
             description = lib.mkOption {
               type = lib.types.str;
@@ -88,7 +88,7 @@ in
       default = null;
       example = "https://kudzu-check.holymike.com/";
       description = ''
-        Something only a device that uses the runner for dns can load. The
+        Something only a device that uses the vine for dns can load. The
         page offers the short names when it can, and says how to set dns
         up when it cannot. Unset, the page leaves short names out.
       '';
@@ -96,13 +96,13 @@ in
     dashboardUrl = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "The dashboard that lists every site. Linked for a device that uses the runner for dns.";
+      description = "The dashboard that lists every site. Linked for a device that uses the vine for dns.";
     };
     httpsPort = lib.mkOption {
       type = lib.types.port;
       default = 8443;
       description = ''
-        Local port the page answers https on, with the runner's own
+        Local port the page answers https on, with the vine's own
         certificate. The hostname router sends <name>.local here.
       '';
     };

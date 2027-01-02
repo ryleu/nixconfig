@@ -1,20 +1,20 @@
-# a machine that serves kudzu sites. kudzu's own trellis module, from
+# a machine that serves kudzu sites. kudzu's own crown module, from
 # ../../../kudzu, does the work. this plugs it in to a machine here: which
 # fleet it is in, and where its cloudflare token is
 #
-#   parts.kudzu-trellis = { };
+#   parts.kudzu-crown = { };
 #
 # a service on the machine says where it listens:
 #
-#   requires.<part> = [ "kudzu-trellis" ];
-#   services.kudzu.trellis.sites.<name>.upstream = "localhost:1234";
+#   requires.<part> = [ "kudzu-crown" ];
+#   services.kudzu.crown.sites.<name>.upstream = "localhost:1234";
 #
 # it is then at https://<name>.<domain> for every device on the tailnet. it
 # stays off other people's networks until ../../../fleet/fleet.nix lists it
 # for this machine. that file also has the machine's tailnet address
 { inputs, ... }:
 {
-  settings.kudzu-trellis =
+  settings.kudzu-crown =
     { lib, ... }:
     {
       options.email = lib.mkOption {
@@ -27,13 +27,13 @@
       };
     };
 
-  flake.modules.nixos.kudzu-trellis =
+  flake.modules.nixos.kudzu-crown =
     { config, ... }:
     let
       token = config.sops.secrets.kudzu-cloudflare-env;
     in
     {
-      imports = [ inputs.kudzu.nixosModules.trellis ];
+      imports = [ inputs.kudzu.nixosModules.crown ];
 
       # CLOUDFLARE_API_TOKEN, for the dns updater and caddy's dns challenge.
       # both read it into their environment when they start, so a new token
@@ -48,9 +48,9 @@
 
       services.kudzu = {
         inherit (inputs.fleet) fleet;
-        trellis = {
+        crown = {
           enable = true;
-          inherit (config.parts.kudzu-trellis) email;
+          inherit (config.parts.kudzu-crown) email;
           environmentFile = token.path;
         };
       };

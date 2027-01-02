@@ -1,7 +1,7 @@
 // what someone sees at <site>.<domain> from a device that is not using a
-// kudzu runner for dns. cloudflare answers every name under the domain that has
-// no record of its own with this. a device that does use a runner never gets
-// here: the runner answers the name itself
+// kudzu vine for dns. cloudflare answers every name under the domain that has
+// no record of its own with this. a device that does use a vine never gets
+// here: the vine answers the name itself
 //
 // put in place by kudzu-help-deploy
 
@@ -26,13 +26,13 @@ const page = (host) => `<!doctype html>
 </head>
 <body>
 <h1>${escape(host)} is not reachable from here</h1>
-<p>This name only works on a network that has a kudzu runner, from a device
-that uses the runner as its DNS server.</p>
+<p>This name only works on a network that has a kudzu vine, from a device
+that uses the vine as its DNS server.</p>
 <ol>
   <li>Open <a href="http://kudzu.local/">kudzu.local</a>. If it loads, this
-  network has a runner, and the page lists what it shares and how to set this
+  network has a vine, and the page lists what it shares and how to set this
   device up.</li>
-  <li>If it does not load, this network has no runner, or this device cannot
+  <li>If it does not load, this network has no vine, or this device cannot
   see it. Turning off a VPN, Private DNS or iCloud Private Relay can help.</li>
 </ol>
 <p class="dim">Then come back to

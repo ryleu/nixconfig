@@ -1,16 +1,16 @@
-# a trellis: a machine that serves kudzu sites. caddy with their
-# certificates, the dns updater for runners, dns for the tailnet, and the
+# a crown: a machine that serves kudzu sites. caddy with their
+# certificates, the dns updater for vines, dns for the tailnet, and the
 # dashboard, all filled in from the fleet it is in
 #
 #   services.kudzu.fleet = <the fleet>;
-#   services.kudzu.trellis = {
+#   services.kudzu.crown = {
 #     enable = true;
 #     environmentFile = <sets CLOUDFLARE_API_TOKEN>;
 #     sites.amp.upstream = "localhost:8080";
 #   };
 #
 # a service on the machine says where it listens with `sites`. the fleet says
-# which of them the other machines know about, and which runners may reach
+# which of them the other machines know about, and which vines may reach
 {
   config,
   lib,
@@ -18,7 +18,7 @@
   ...
 }:
 let
-  cfg = config.services.kudzu.trellis;
+  cfg = config.services.kudzu.crown;
   inherit (config.services.kudzu) fleet;
   inherit (fleet)
     domain
@@ -28,15 +28,15 @@ let
     ;
   fleetLib = import ../fleet/lib.nix { inherit lib; } fleet;
 
-  runners = lib.attrNames fleet.runners;
-  # this trellis, as the fleet has it
+  vines = lib.attrNames fleet.vines;
+  # this crown, as the fleet has it
   self =
-    fleet.trellises.${cfg.name}
-      or (throw "kudzu: the fleet has no trellis called '${cfg.name}', so no runner would route to it");
-  # sites that only this trellis knows about
+    fleet.crowns.${cfg.name}
+      or (throw "kudzu: the fleet has no crown called '${cfg.name}', so no vine would route to it");
+  # sites that only this crown knows about
   private = removeAttrs cfg.sites (lib.attrNames self.sites);
 
-  # the dashboard: every site on every trellis, under its trellis
+  # the dashboard: every site on every crown, under its crown
   entry = name: site: {
     ${name} = {
       href = "https://${name}.${domain}/";
@@ -45,9 +45,9 @@ let
     };
   };
   on =
-    trellis:
-    fleet.trellises.${trellis}.sites
-    // lib.optionalAttrs (trellis == cfg.name) (
+    crown:
+    fleet.crowns.${crown}.sites
+    // lib.optionalAttrs (crown == cfg.name) (
       lib.mapAttrs (_: site: {
         inherit (site) description icon;
         exposed = false;
@@ -59,23 +59,23 @@ in
     ./fleet.nix
     ./serve.nix
     ./updater.nix
-    ./trellis-dns.nix
+    ./crown-dns.nix
   ];
 
-  options.services.kudzu.trellis = {
-    enable = lib.mkEnableOption "being a trellis in the fleet";
+  options.services.kudzu.crown = {
+    enable = lib.mkEnableOption "being a crown in the fleet";
     name = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
       defaultText = lib.literalExpression "config.networking.hostName";
-      description = "This trellis's name in the fleet.";
+      description = "This crown's name in the fleet.";
     };
     sites = lib.mkOption {
       default = { };
       description = ''
         Services to serve over https, by name. Each is then at
         https://<name>.<domain> for every device on the tailnet. It stays off
-        other people's networks unless the fleet lists it for this trellis as
+        other people's networks unless the fleet lists it for this crown as
         exposed.
       '';
       type = lib.types.attrsOf (
@@ -156,7 +156,7 @@ in
     services.kudzu = {
       serve = {
         enable = true;
-        inherit runners domain checkName;
+        inherit vines domain checkName;
         sites =
           lib.mapAttrs (name: site: {
             inherit (site) upstream;
@@ -189,14 +189,14 @@ in
 
       updater = {
         enable = true;
-        inherit runners domain tailnet;
+        inherit vines domain tailnet;
         inherit (cfg) environmentFile;
         port = self.updaterPort;
       };
 
       # every site, wherever it is, so the tailnet can be pointed at any one
-      # trellis. the dashboard and the check name are on all of them
-      trellisDns = {
+      # crown. the dashboard and the check name are on all of them
+      crownDns = {
         enable = true;
         answers =
           lib.mapAttrs' (
@@ -224,9 +224,9 @@ in
           };
         }
       ];
-      services = map (trellis: {
-        ${trellis} = lib.mapAttrsToList entry (on trellis);
-      }) (lib.attrNames fleet.trellises);
+      services = map (crown: {
+        ${crown} = lib.mapAttrsToList entry (on crown);
+      }) (lib.attrNames fleet.crowns);
     };
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [

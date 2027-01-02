@@ -3,6 +3,6 @@
 {
   requires.server = [
     "sshd"
-    "kudzu-trellis"
+    "kudzu-crown"
   ];
 }

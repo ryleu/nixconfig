@@ -1,5 +1,5 @@
-# the dns updater. takes lan addresses from runners over the tailnet and keeps
-# each runner's wildcard record in cloudflare on it. holds no state, so it can
+# the dns updater. takes lan addresses from vines over the tailnet and keeps
+# each vine's wildcard record in cloudflare on it. holds no state, so it can
 # run on more than one server
 {
   config,
@@ -16,16 +16,16 @@ in
     enable = lib.mkEnableOption "the kudzu dns updater";
     domain = lib.mkOption {
       type = lib.types.str;
-      description = "The cloudflare zone runner hostnames are under.";
+      description = "The cloudflare zone vine hostnames are under.";
     };
-    runners = lib.mkOption {
+    vines = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       description = "Tailnet machine names allowed to report. Each owns *.<name>.<domain>.";
     };
     tailnet = lib.mkOption {
       type = lib.types.str;
       example = "example.ts.net";
-      description = "MagicDNS suffix of the tailnet the runners are on. A machine from any other is refused.";
+      description = "MagicDNS suffix of the tailnet the vines are on. A machine from any other is refused.";
     };
     port = lib.mkOption {
       type = lib.types.port;
@@ -50,7 +50,7 @@ in
       type = lib.types.package;
       default = config.services.tailscale.package;
       defaultText = lib.literalExpression "config.services.tailscale.package";
-      description = "Provides `tailscale whois`, which says which runner is reporting.";
+      description = "Provides `tailscale whois`, which says which vine is reporting.";
     };
   };
 
@@ -65,7 +65,7 @@ in
         KUDZU_API_BASE = cfg.apiBase;
         KUDZU_DOMAIN = cfg.domain;
         KUDZU_TAILNET = cfg.tailnet;
-        KUDZU_RUNNERS = lib.concatStringsSep " " cfg.runners;
+        KUDZU_VINES = lib.concatStringsSep " " cfg.vines;
         KUDZU_PORT = toString cfg.port;
       };
       serviceConfig = {

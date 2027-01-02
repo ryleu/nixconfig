@@ -30,4 +30,4 @@ while kill -0 "$publisher" 2>/dev/null; do
   fi
   sleep 2
 done
-echo "$name is no longer published, is another runner using it?"
+echo "$name is no longer published, is another vine using it?"

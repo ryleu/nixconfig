@@ -1,7 +1,7 @@
 # kudzu's own programs. the modules in ../modules run most of them, and two are
 # run by hand:
 #
-#   nix run .#kudzu-provision -- <runner> /dev/<card>
+#   nix run .#kudzu-provision -- <vine> /dev/<card>
 #   nix run .#kudzu-help-deploy
 #
 # built with whatever pkgs it is handed, so a module builds them for the
@@ -25,7 +25,7 @@ in
 {
   kudzu-lan-address = lan-address;
 
-  # on a runner
+  # on a vine
   kudzu-report = script "report" [
     lan-address
     pkgs.coreutils
@@ -58,7 +58,7 @@ in
   # the kudzu.local page: index.html, page.css, page.js
   kudzu-portal = pkgs.runCommandLocal "kudzu-portal" { } "cp -r ${./portal} $out";
 
-  # on a trellis. finds `tailscale` on its path
+  # on a crown. finds `tailscale` on its path
   kudzu-updater = pkgs.writers.writePython3Bin "kudzu-updater" {
     # long lines, and where a line breaks around an operator
     flakeIgnore = [

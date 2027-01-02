@@ -1,4 +1,4 @@
-# a runner on a raspberry pi 4b
+# a vine on a raspberry pi 4b
 {
   config,
   lib,

@@ -2,7 +2,7 @@
 # tests that know nothing about these machines. while it lives in this
 # repository, `nix flake check` here runs its tests too
 #
-# the runners are not here either. they are built from ../../../fleet
+# the vines are not here either. they are built from ../../../fleet
 { inputs, ... }:
 {
   perSystem =

@@ -17,7 +17,7 @@
       disk.encrypted = false;
 
       # serves this machine's sites under kudzu names
-      kudzu-trellis.email = "riley@ryleu.me";
+      kudzu-crown.email = "riley@ryleu.me";
     };
 
     users.ryleu.parts = { };

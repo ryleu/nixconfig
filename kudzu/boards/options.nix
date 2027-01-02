@@ -1,4 +1,4 @@
-# what a board says about itself, for the rest of a runner to read
+# what a board says about itself, for the rest of a vine to read
 { lib, ... }:
 {
   options.services.kudzu.board.wifi = lib.mkOption {

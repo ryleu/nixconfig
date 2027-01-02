@@ -1,7 +1,7 @@
-# writes a runner's sd card: its image, a root partition grown to fill the
+# writes a vine's sd card: its image, a root partition grown to fill the
 # card, and the single-use key it joins the tailnet with on first boot
 #
-#   kudzu-provision <runner> <device> [--wifi <ssid>]
+#   kudzu-provision <vine> <device> [--wifi <ssid>]
 #
 # run from the fleet's flake, or set KUDZU_FLAKE to it. asks for the key (make a
 # single-use, pre-approved, tagged one in the tailscale admin console) and,
@@ -9,13 +9,13 @@
 # answer for a script
 
 usage() {
-  echo "usage: kudzu-provision <runner> <device> [--wifi <ssid>]" >&2
+  echo "usage: kudzu-provision <vine> <device> [--wifi <ssid>]" >&2
   exit 2
 }
 
-runner=${1:-}
+vine=${1:-}
 device=${2:-}
-[ -n "$runner" ] && [ -n "$device" ] || usage
+[ -n "$vine" ] && [ -n "$device" ] || usage
 shift 2
 ssid=
 while [ $# -gt 0 ]; do
@@ -34,18 +34,18 @@ if lsblk -no MOUNTPOINTS "$device" | grep -qxE '/|/nix|/nix/store|/boot|/home|\[
   exit 1
 fi
 
-if ! nix eval --raw "$flake#nixosConfigurations.$runner.config.networking.hostName" >/dev/null 2>&1; then
-  echo "there is no runner called $runner in $flake. add it to the fleet first" >&2
+if ! nix eval --raw "$flake#nixosConfigurations.$vine.config.networking.hostName" >/dev/null 2>&1; then
+  echo "there is no vine called $vine in $flake. add it to the fleet first" >&2
   exit 1
 fi
-if [ -n "$ssid" ] && [ "$(nix eval "$flake#nixosConfigurations.$runner.config.networking.wireless.iwd.enable")" != true ]; then
-  echo "$runner does not use wifi. set \`wifi = true\` for it in the fleet first, if its board has wifi" >&2
+if [ -n "$ssid" ] && [ "$(nix eval "$flake#nixosConfigurations.$vine.config.networking.wireless.iwd.enable")" != true ]; then
+  echo "$vine does not use wifi. set \`wifi = true\` for it in the fleet first, if its board has wifi" >&2
   exit 1
 fi
 
 key=${TS_AUTHKEY:-}
 if [ -z "$key" ]; then
-  read -rsp "tailscale auth key for $runner: " key
+  read -rsp "tailscale auth key for $vine: " key
   echo
 fi
 case $key in
@@ -62,8 +62,8 @@ if [ -n "$ssid" ]; then
   fi
 fi
 
-echo "building $runner's image"
-image=$(nix build "$flake#$runner-sd-image" --no-link --print-out-paths)
+echo "building $vine's image"
+image=$(nix build "$flake#$vine-sd-image" --no-link --print-out-paths)
 image=$(echo "$image"/sd-image/*.img)
 
 echo
@@ -118,5 +118,5 @@ fi
 sudo umount "$mnt"
 sync
 echo
-echo "$runner's card is ready. put it in, power it on, and give it a couple of minutes."
-echo "it should then answer at http://kudzu.local and as $runner on the tailnet."
+echo "$vine's card is ready. put it in, power it on, and give it a couple of minutes."
+echo "it should then answer at http://kudzu.local and as $vine on the tailnet."

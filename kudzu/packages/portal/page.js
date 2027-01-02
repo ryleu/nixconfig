@@ -1,15 +1,15 @@
 // fills in the kudzu.local page.
 //
-// config.json, fixed when the runner is built:
-//   { runner, domain, checkUrl, dashboardUrl,
+// config.json, fixed when the vine is built:
+//   { vine, domain, checkUrl, dashboardUrl,
 //     sites: [{ name, description, url, shortUrl }] }
-// url has the runner in it and works on any network the runner is plugged
-// into. shortUrl only works on a device that uses the runner for dns, or one
+// url has the vine in it and works on any network the vine is plugged
+// into. shortUrl only works on a device that uses the vine for dns, or one
 // on the tailnet.
 //
-// status.json, what the runner last found on this network:
+// status.json, what the vine last found on this network:
 //   { address, rebind: "ok" | "stale" | "blocked" | "unknown", dns }
-// dns is whether the network hands the runner out as its dns server.
+// dns is whether the network hands the vine out as its dns server.
 
 const byId = (id) => document.getElementById(id);
 
@@ -18,12 +18,12 @@ const json = (url) =>
     .then((response) => response.json())
     .catch(() => null);
 
-// what the runner's own check of this network means for the links
+// what the vine's own check of this network means for the links
 const links = {
   ok: ["ok", "The links below work on this network."],
-  stale: ["dim", "This runner's address just changed. The links below should work again within a few minutes."],
+  stale: ["dim", "This vine's address just changed. The links below should work again within a few minutes."],
   blocked: ["bad", "This network's DNS is blocking the links below."],
-  unknown: ["dim", "This runner could not check whether the links below work on this network."],
+  unknown: ["dim", "This vine could not check whether the links below work on this network."],
 };
 
 function list(sites, short) {
@@ -51,7 +51,7 @@ function list(sites, short) {
 }
 
 // whether the short names work on the device showing this page. the check
-// name only loads where they do: on a device that asks the runner for names,
+// name only loads where they do: on a device that asks the vine for names,
 // or one that is on the tailnet
 async function shortNamesWork(checkUrl) {
   if (!checkUrl) return false;
@@ -70,10 +70,10 @@ function say(kind, text) {
 
 async function show() {
   const config = await json("config.json");
-  if (!config) return say("bad", "This runner's page is missing its settings.");
+  if (!config) return say("bad", "This vine's page is missing its settings.");
 
-  byId("runner").textContent = config.runner;
-  document.title = `kudzu: ${config.runner}`;
+  byId("vine").textContent = config.vine;
+  document.title = `kudzu: ${config.vine}`;
   list(config.sites, false);
 
   const [status, short] = await Promise.all([json("status.json"), shortNamesWork(config.checkUrl)]);
@@ -88,17 +88,17 @@ async function show() {
     return;
   }
 
-  if (!status) return say("dim", "This runner has not checked this network yet.");
+  if (!status) return say("dim", "This vine has not checked this network yet.");
   say(...(links[status.rebind] || links.unknown));
 
   if (!config.checkUrl) return;
   byId("setup").hidden = false;
   byId("setup").textContent = status.dns
-    ? "This network hands out this runner as its DNS server, but this device is not using it. " +
+    ? "This network hands out this vine as its DNS server, but this device is not using it. " +
       "Private DNS, a VPN or iCloud Private Relay on the device will do that."
     : `For short names like amp.${config.domain}, set the DNS server to ${status.address}: ` +
       "on the router for every device here, or on this device alone. " +
-      "Give the runner a fixed address on the router first.";
+      "Give the vine a fixed address on the router first.";
 }
 
 show();

@@ -1,8 +1,8 @@
-# the runner's hostname router. reads the name a tls client asks for and pipes
-# the connection, still encrypted, to a trellis that serves that name. the
-# runner holds no certificates for them
+# the vine's hostname router. reads the name a tls client asks for and pipes
+# the connection, still encrypted, to a crown that serves that name. the
+# vine holds no certificates for them
 #
-# a name can have more than one trellis behind it. each connection picks one
+# a name can have more than one crown behind it. each connection picks one
 # at random, and moves to another when the one it picked does not answer
 { config, lib, ... }:
 let
@@ -29,7 +29,7 @@ in
       type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);
       default = { };
       example = {
-        "amp.runner-01.holymike.com" = [
+        "amp.vine-01.holymike.com" = [
           "100.86.13.121:443"
           "100.90.1.2:443"
         ];
@@ -65,7 +65,7 @@ in
           listen [::]:443;
           ssl_preread on;
           proxy_pass $kudzu_upstream;
-          # how long to wait on one trellis before trying the next
+          # how long to wait on one crown before trying the next
           proxy_connect_timeout 3s;
         }
       '';

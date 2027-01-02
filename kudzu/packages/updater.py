@@ -1,8 +1,8 @@
-"""Keeps each kudzu runner's wildcard dns record on its current lan address.
+"""Keeps each kudzu vine's wildcard dns record on its current lan address.
 
-A runner posts its address to /v1/report over the tailnet. Which runner is asking
-comes from tailscale, not from the request, so a runner can only move its own
-record. /v1/status shows the last report from every runner.
+A vine posts its address to /v1/report over the tailnet. Which vine is asking
+comes from tailscale, not from the request, so a vine can only move its own
+record. /v1/status shows the last report from every vine.
 """
 
 import ipaddress
@@ -18,20 +18,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 API = os.environ["KUDZU_API_BASE"].rstrip("/")
 TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 DOMAIN = os.environ["KUDZU_DOMAIN"]
-RUNNERS = set(os.environ["KUDZU_RUNNERS"].split())
-# a runner called runner-01 is runner-01.<tailnet>. on this tailnet, and no other
+VINES = set(os.environ["KUDZU_VINES"].split())
+# a vine called vine-01 is vine-01.<tailnet>. on this tailnet, and no other
 TAILNET = os.environ["KUDZU_TAILNET"].strip(".")
 LISTEN = os.environ.get("KUDZU_LISTEN", "0.0.0.0")
 PORT = int(os.environ["KUDZU_PORT"])
 TTL = 60
 # how long to take a record on trust before asking cloudflare again. something
-# else can change it: another trellis, or a person
+# else can change it: another crown, or a person
 RECHECK = int(os.environ.get("KUDZU_RECHECK", "600"))
 
 lock = threading.Lock()
 zone_id = None
-# runner -> {"address", "rebind", "reported", "changed", "checked"}
-runners = {}
+# vine -> {"address", "rebind", "reported", "changed", "checked"}
+vines = {}
 
 
 def log(message):
@@ -55,8 +55,8 @@ def cloudflare(method, path, body=None):
     return data["result"]
 
 
-def set_record(runner, address):
-    """Point *.<runner>.<domain> at address. Returns whether it had to change."""
+def set_record(vine, address):
+    """Point *.<vine>.<domain> at address. Returns whether it had to change."""
     global zone_id
     if zone_id is None:
         zones = cloudflare("GET", "/zones?name=" + urllib.parse.quote(DOMAIN, safe=""))
@@ -64,14 +64,14 @@ def set_record(runner, address):
             raise RuntimeError(f"cloudflare: no zone called {DOMAIN}")
         zone_id = zones[0]["id"]
 
-    name = f"*.{runner}.{DOMAIN}"
+    name = f"*.{vine}.{DOMAIN}"
     record = {
         "type": "A",
         "name": name,
         "content": address,
         "ttl": TTL,
         "proxied": False,
-        "comment": f"kudzu runner {runner}: lan address",
+        "comment": f"kudzu vine {vine}: lan address",
     }
     records = f"/zones/{zone_id}/dns_records"
     found = cloudflare(
@@ -87,12 +87,12 @@ def set_record(runner, address):
     return True
 
 
-def runner_at(source):
-    """The runner behind a source address, or None.
+def vine_at(source):
+    """The vine behind a source address, or None.
 
     Only a machine on this tailnet counts. One shared in from another tailnet
-    can have a runner's name, and tailscale gives a second machine with a
-    taken name a suffix (runner-01-1), which is not that runner either.
+    can have a vine's name, and tailscale gives a second machine with a
+    taken name a suffix (vine-01-1), which is not that vine either.
     """
     try:
         out = subprocess.run(
@@ -104,8 +104,8 @@ def runner_at(source):
         name = json.loads(out)["Node"]["Name"]
     except (subprocess.SubprocessError, OSError, ValueError, KeyError):
         return None
-    runner, _, tailnet = name.rstrip(".").partition(".")
-    return runner if tailnet == TAILNET else None
+    vine, _, tailnet = name.rstrip(".").partition(".")
+    return vine if tailnet == TAILNET else None
 
 
 def lan_address(text):
@@ -135,16 +135,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/status":
             return self.reply(404, {"error": "not found"})
         with lock:
-            self.reply(200, {"domain": DOMAIN, "runners": runners})
+            self.reply(200, {"domain": DOMAIN, "vines": vines})
 
     def do_POST(self):
         if self.path != "/v1/report":
             return self.reply(404, {"error": "not found"})
 
-        runner = runner_at(self.client_address[0])
-        if runner not in RUNNERS:
-            log(f"refused a report from {self.client_address[0]} ({runner})")
-            return self.reply(403, {"error": "not a kudzu runner"})
+        vine = vine_at(self.client_address[0])
+        if vine not in VINES:
+            log(f"refused a report from {self.client_address[0]} ({vine})")
+            return self.reply(403, {"error": "not a kudzu vine"})
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -157,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "address is not a private ipv4 address"})
 
         with lock:
-            previous = runners.get(runner, {})
+            previous = vines.get(vine, {})
             changed = False
             now = int(time.time())
             checked = previous.get("checked", 0)
@@ -166,28 +166,28 @@ class Handler(BaseHTTPRequestHandler):
             # from somewhere else
             if previous.get("address") != address or now - checked >= RECHECK:
                 try:
-                    changed = set_record(runner, address)
-                except Exception as error:  # report it to the runner, keep serving
-                    log(f"{runner}: could not set {address}: {error}")
+                    changed = set_record(vine, address)
+                except Exception as error:  # report it to the vine, keep serving
+                    log(f"{vine}: could not set {address}: {error}")
                     return self.reply(502, {"error": "dns update failed"})
                 checked = now
                 if changed or previous.get("address") != address:
                     log(
-                        f"{runner}: *.{runner}.{DOMAIN} -> {address}"
+                        f"{vine}: *.{vine}.{DOMAIN} -> {address}"
                         + ("" if changed else " (already set)")
                     )
             if previous.get("rebind") != rebind:
-                log(f"{runner}: rebind check is {rebind}")
-            runners[runner] = {
+                log(f"{vine}: rebind check is {rebind}")
+            vines[vine] = {
                 "address": address,
                 "rebind": rebind,
                 "reported": now,
                 "changed": now if changed else previous.get("changed"),
                 "checked": checked,
             }
-        self.reply(200, {"runner": runner, "address": address, "changed": changed})
+        self.reply(200, {"vine": vine, "address": address, "changed": changed})
 
 
 if __name__ == "__main__":
-    log(f"kudzu updater for {DOMAIN}, runners: {' '.join(sorted(RUNNERS)) or '(none)'}")
+    log(f"kudzu updater for {DOMAIN}, vines: {' '.join(sorted(VINES)) or '(none)'}")
     ThreadingHTTPServer((LISTEN, PORT), Handler).serve_forever()

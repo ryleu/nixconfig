@@ -1,10 +1,10 @@
-# the trellis's side of kudzu: caddy answers for every site registered on this
-# machine. runners pass tls through untouched, so the certificates live here
-# and not on the runners
+# the crown's side of kudzu: caddy answers for every site registered on this
+# machine. vines pass tls through untouched, so the certificates live here
+# and not on the vines
 #
 #   <site>.<domain>            every site, one certificate each
-#   <site>.<runner>.<domain>   sites that are exposed, one wildcard
-#                              certificate per runner
+#   <site>.<vine>.<domain>   sites that are exposed, one wildcard
+#                              certificate per vine
 #   <checkName>.<domain>       a fixed line
 { config, lib, ... }:
 let
@@ -25,11 +25,11 @@ let
     };
   };
 
-  runner = name: {
+  vine = name: {
     name = "*.${name}.${cfg.domain}";
     value = {
       # the default log file is named after the site, `*` and all
-      logFormat = "output file ${config.services.caddy.logDir}/access-kudzu-runner-${name}.log";
+      logFormat = "output file ${config.services.caddy.logDir}/access-kudzu-vine-${name}.log";
       extraConfig =
         tls
         + lib.concatStrings (
@@ -55,9 +55,9 @@ in
       type = lib.types.str;
       description = "Domain the names are under.";
     };
-    runners = lib.mkOption {
+    vines = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      description = "Names of the runners to answer exposed sites for.";
+      description = "Names of the vines to answer exposed sites for.";
     };
     sites = lib.mkOption {
       default = { };
@@ -72,7 +72,7 @@ in
             exposed = lib.mkOption {
               type = lib.types.bool;
               default = false;
-              description = "Also answer at <site>.<runner>.<domain>, for a network with a runner.";
+              description = "Also answer at <site>.<vine>.<domain>, for a network with a vine.";
             };
           };
         }
@@ -80,7 +80,7 @@ in
     };
     checkName = lib.mkOption {
       type = lib.types.str;
-      description = "<checkName>.<domain> answers a fixed line, for telling whether a device uses a runner for dns.";
+      description = "<checkName>.<domain> answers a fixed line, for telling whether a device uses a vine for dns.";
     };
     tls = lib.mkOption {
       type = lib.types.lines;
@@ -100,7 +100,7 @@ in
     assertions = [
       {
         assertion = !(cfg.sites ? ${cfg.checkName});
-        message = "kudzu: a site cannot be called '${cfg.checkName}', which is the name runners are checked with";
+        message = "kudzu: a site cannot be called '${cfg.checkName}', which is the name vines are checked with";
       }
     ];
 
@@ -110,14 +110,14 @@ in
         lib.mapAttrsToList (name: to: short name "reverse_proxy ${to.upstream}") cfg.sites
         ++ [
           # the kudzu.local page loads this to see whether the device it
-          # is shown on uses a runner for dns
+          # is shown on uses a vine for dns
           (short cfg.checkName ''
             header Access-Control-Allow-Origin *
             header Cache-Control no-store
             respond "kudzu-dns-ok"
           '')
         ]
-        ++ lib.optionals (exposed != { }) (map runner cfg.runners)
+        ++ lib.optionals (exposed != { }) (map vine cfg.vines)
       );
     };
   };

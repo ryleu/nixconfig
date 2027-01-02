@@ -1,10 +1,10 @@
 # joins the tailnet with a single-use key that kudzu-provision left on the
-# card, then deletes the key. does nothing on a runner that has already joined
+# card, then deletes the key. does nothing on a vine that has already joined
 #
 #   kudzu-join <key file>
 
 key=$1
-runner=$(cat /proc/sys/kernel/hostname)
+vine=$(cat /proc/sys/kernel/hostname)
 
 # tailscaled takes a moment to say where it stands
 state=
@@ -14,12 +14,12 @@ for _ in $(seq 30); do
   sleep 1
 done
 
-# tailscale adds a suffix when the name is taken, by this runner's old card
-# for one. the trellises only know the runner by its name
+# tailscale adds a suffix when the name is taken, by this vine's old card
+# for one. the crowns only know the vine by its name
 named() {
   local name
   name=$(tailscale status --json | jq -r '.Self.DNSName | split(".")[0]')
-  [ "$name" = "$runner" ] || echo "warning: the tailnet knows this runner as $name, so trellises will refuse its reports. remove the old $runner from the tailscale admin console and rename this one" >&2
+  [ "$name" = "$vine" ] || echo "warning: the tailnet knows this vine as $name, so crowns will refuse its reports. remove the old $vine from the tailscale admin console and rename this one" >&2
 }
 
 if [ "$state" = Running ]; then

@@ -1,14 +1,14 @@
-# tells the dns updaters which lan address this runner has, and whether the
-# lan's own resolver will hand that address back for the runner's name. leaves
+# tells the dns updaters which lan address this vine has, and whether the
+# lan's own resolver will hand that address back for the vine's name. leaves
 # the result where the kudzu.local page reads it
 #
 # its settings come from the environment:
-#   KUDZU_RUNNER       this runner's name
+#   KUDZU_VINE       this vine's name
 #   KUDZU_DOMAIN       the domain its names are under
 #   KUDZU_UPDATERS     every dns updater, separated by spaces
 #   KUDZU_STATUS_FILE  where to leave the result
 
-runner=$KUDZU_RUNNER
+vine=$KUDZU_VINE
 domain=$KUDZU_DOMAIN
 status=$KUDZU_STATUS_FILE
 read -ra updaters <<<"$KUDZU_UPDATERS"
@@ -19,7 +19,7 @@ if [ -z "${address:-}" ]; then
   exit 0
 fi
 
-# ask a resolver the lan's dhcp handed out for the runner's own name.
+# ask a resolver the lan's dhcp handed out for the vine's own name.
 #   ok       it answers with this address
 #   stale    it answers with another address: dns is behind, or the record
 #            has not been made yet
@@ -30,7 +30,7 @@ rebind=unknown
 resolvers=$(networkctl status "$dev" --json=short 2>/dev/null \
   | jq -r '.DNS[]? | select(.ConfigSource == "DHCPv4") | .AddressString' || true)
 
-# whether the lan's dhcp hands out this runner as the dns server
+# whether the lan's dhcp hands out this vine as the dns server
 handed=false
 for resolver in $resolvers; do
   [ "$resolver" != "$address" ] || handed=true
@@ -38,7 +38,7 @@ done
 
 for resolver in $resolvers; do
   # dig fails when the resolver does not answer. try the next one
-  answer=$(dig +short +time=2 +tries=1 A "probe.$runner.$domain" "@$resolver" 2>/dev/null) || continue
+  answer=$(dig +short +time=2 +tries=1 A "probe.$vine.$domain" "@$resolver" 2>/dev/null) || continue
   # the last line that is an address. the lines before are cnames
   answer=$(grep -E '^[0-9.]+$' <<<"$answer" | tail -n1 || true)
   case "$answer" in
@@ -58,17 +58,17 @@ for updater in "${updaters[@]}"; do
   fi
 done
 
-echo "$runner is $address, rebind check: $rebind"
+echo "$vine is $address, rebind check: $rebind"
 
 # written whole, then moved into place
-jq -nc --arg runner "$runner" --arg address "$address" --arg rebind "$rebind" \
+jq -nc --arg vine "$vine" --arg address "$address" --arg rebind "$rebind" \
   --argjson reported "$sent" --argjson checked "$(date +%s)" --argjson handed "$handed" \
-  '{runner: $runner, address: $address, rebind: $rebind, dns: $handed, reported: ($reported == 1), checked: $checked}' \
+  '{vine: $vine, address: $address, rebind: $rebind, dns: $handed, reported: ($reported == 1), checked: $checked}' \
   > "$status.new"
 chmod 644 "$status.new"
 mv "$status.new" "$status"
 
-# not a failure: the runner keeps routing without an updater, and a failed
+# not a failure: the vine keeps routing without an updater, and a failed
 # unit here would fail a deploy. the updaters' /v1/status shows when each
-# runner last got through
+# vine last got through
 [ "$sent" = 1 ] || echo "warning: no updater took the report" >&2

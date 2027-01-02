@@ -1,8 +1,8 @@
 # kudzu: reach services on a tailnet from someone else's lan, through a small
 # machine plugged in there
 #
-#   a trellis   serves sites over https, on the tailnet
-#   a runner    sits on a lan and passes connections on to the trellises
+#   a crown   serves sites over https, on the tailnet
+#   a vine    sits on a lan and passes connections on to the crowns
 #
 # everything here is plain nixos modules and packages, and needs nothing but
 # nixpkgs. each module has its own options under services.kudzu, and does
@@ -36,7 +36,7 @@
         join = ./modules/join.nix;
         serve = ./modules/serve.nix;
         updater = ./modules/updater.nix;
-        trellis-dns = ./modules/trellis-dns.nix;
+        crown-dns = ./modules/crown-dns.nix;
       };
     in
     {
@@ -44,16 +44,16 @@
         parts
         // {
           # a whole side, filled in from services.kudzu.fleet
-          runner = ./modules/runner.nix;
-          trellis = ./modules/trellis.nix;
+          vine = ./modules/vine.nix;
+          crown = ./modules/crown.nix;
 
-          # the rest of the system, for a machine that is only a runner
+          # the rest of the system, for a machine that is only a vine
           appliance = ./modules/appliance.nix;
         }
-        # a runner's hardware and its sd card image. one per machine
+        # a vine's hardware and its sd card image. one per machine
         // lib.mapAttrs' (name: lib.nameValuePair "board-${name}") (import ./boards);
 
-      # builds a fleet's runners. see ./fleet
+      # builds a fleet's vines. see ./fleet
       lib.mkFleet = import ./fleet {
         inherit nixpkgs;
         inherit (self) nixosModules;

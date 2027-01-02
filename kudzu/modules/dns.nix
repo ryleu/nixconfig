@@ -1,8 +1,8 @@
-# the runner as a lan's dns server. answers a short list of names with the runner's
+# the vine as a lan's dns server. answers a short list of names with the vine's
 # own lan address and passes everything else on, so <site>.<domain> reaches
-# the runner on any network that uses it for dns
+# the vine on any network that uses it for dns
 #
-# a network opts in by handing out the runner's address as its dns server, or a
+# a network opts in by handing out the vine's address as its dns server, or a
 # single device by setting it by hand
 {
   config,
@@ -21,7 +21,7 @@ in
     names = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       example = [ "amp.holymike.com" ];
-      description = "Names answered with the runner's lan address. Everything else is passed on.";
+      description = "Names answered with the vine's lan address. Everything else is passed on.";
     };
     fallback = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -36,7 +36,7 @@ in
   config = lib.mkIf cfg.enable {
     services.dnsmasq = {
       enable = true;
-      # the runner keeps its own resolver. this one is for the lan
+      # the vine keeps its own resolver. this one is for the lan
       resolveLocalQueries = false;
       settings = {
         # each lan address as it comes and goes, never the tailnet
@@ -52,7 +52,7 @@ in
         # the router first, then the fallbacks
         resolv-file = "${dir}/upstream";
         strict-order = true;
-        # a router told to use the runner for its own lookups would send
+        # a router told to use the vine for its own lookups would send
         # every question round in a circle
         dns-loop-detect = true;
 
@@ -60,13 +60,13 @@ in
 
         local = [
           # firefox stops using its own encrypted dns, which would skip
-          # the runner, when the network says this name does not exist
+          # the vine, when the network says this name does not exist
           "/use-application-dns.net/"
           # .local is mdns's. answer "no such name" here and now, or
           # devices wait on the upstream before they try mdns
           "/local/"
         ]
-        # the runner's own names are answered here and nowhere else. left
+        # the vine's own names are answered here and nowhere else. left
         # alone, dnsmasq passes on every question about them but the one
         # for an ipv4 address, and the public answer to the rest (ipv6,
         # https records) sends a device to the help page instead
@@ -81,7 +81,7 @@ in
     ];
 
     systemd.services.kudzu-dns-track = {
-      description = "Keep kudzu's DNS answers on the runner's LAN address";
+      description = "Keep kudzu's DNS answers on the vine's LAN address";
       wantedBy = [ "multi-user.target" ];
       after = [ "systemd-tmpfiles-setup.service" ];
       environment = {

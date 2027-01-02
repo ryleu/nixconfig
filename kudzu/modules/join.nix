@@ -1,4 +1,4 @@
-# a runner joins the tailnet by itself the first time it boots, with a
+# a vine joins the tailnet by itself the first time it boots, with a
 # single-use key that kudzu-provision left on the card. the key is deleted
 # once it has been used
 {

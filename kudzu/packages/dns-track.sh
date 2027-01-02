@@ -1,4 +1,4 @@
-# keeps the runner's dns server on the runner's current lan address: writes
+# keeps the vine's dns server on the vine's current lan address: writes
 # the names it answers for, and puts the lan's own router first among the
 # resolvers everything else goes to, so names only the router knows still
 # resolve

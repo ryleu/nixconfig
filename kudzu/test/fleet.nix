@@ -1,5 +1,5 @@
 # a made-up fleet with one of everything. nothing is built or booted: this
-# only works out a runner's system and a trellis's, which is enough to catch
+# only works out a vine's system and a crown's, which is enough to catch
 # a module that no longer fits the fleet
 #
 #   nix build .#checks.x86_64-linux.kudzu-fleet
@@ -17,7 +17,7 @@ let
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGFrZWZha2VmYWtlZmFrZWZha2VmYWtlZmFrZWZha2Vm test"
     ];
 
-    trellises.server = {
+    crowns.server = {
       address = "100.64.0.1";
       sites = {
         app.description = "An app for testing";
@@ -26,7 +26,7 @@ let
       };
     };
 
-    runners = {
+    vines = {
       pi = {
         board = "rpi4";
         stateVersion = "26.11";
@@ -42,9 +42,9 @@ let
 
   built = mkFleet { inherit fleet; };
 
-  trellis = nixpkgs.lib.nixosSystem {
+  crown = nixpkgs.lib.nixosSystem {
     modules = [
-      nixosModules.trellis
+      nixosModules.crown
       {
         nixpkgs.hostPlatform = "x86_64-linux";
         networking.hostName = "server";
@@ -53,7 +53,7 @@ let
 
         services.kudzu = {
           inherit fleet;
-          trellis = {
+          crown = {
             enable = true;
             environmentFile = "/run/keys/cloudflare";
             sites = {
@@ -71,7 +71,7 @@ let
   systems = [
     built.nixosConfigurations.pi
     built.nixosConfigurations.orange
-    trellis
+    crown
   ];
 in
 pkgs.writeText "kudzu-fleet" (

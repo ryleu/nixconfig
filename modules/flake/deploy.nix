@@ -2,7 +2,7 @@
 #
 #   deploy .#obelisk
 #
-# kudzu runners are not here. they deploy from ../../fleet
+# kudzu vines are not here. they deploy from ../../fleet
 {
   inputs,
   config,
@@ -18,10 +18,10 @@ let
       config.helpers.withRequired (lib.attrNames (lib.filterAttrs (_: part: part != null) host.parts))
     )
   ) config.hosts;
-  # a trellis takes root with the kudzu deploy key, so a deploy to one asks
+  # a crown takes root with the kudzu deploy key, so a deploy to one asks
   # for no password. the key is at this path on a machine that plugs in
   # kudzu-deploy-key
-  trellis = host: host.parts.kudzu-trellis != null;
+  crown = host: host.parts.kudzu-crown != null;
 
   # the nodes that are built for a system, so checking on one architecture
   # does not build another's under emulation
@@ -62,7 +62,7 @@ in
           inputs.deploy-rs.lib.${system.pkgs.stdenv.hostPlatform.system}.activate.nixos
             system;
       }
-      // lib.optionalAttrs (trellis host) asRoot
+      // lib.optionalAttrs (crown host) asRoot
     ) deployable;
   };
 

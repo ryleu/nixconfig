@@ -1,6 +1,6 @@
-# the whole of a runner's system besides kudzu itself: a small headless
+# the whole of a vine's system besides kudzu itself: a small headless
 # machine that sits on someone else's lan and on the tailnet, and takes
-# nothing but deploys. for a runner that is only a runner
+# nothing but deploys. for a vine that is only a vine
 #
 # wired, on whatever address the lan hands out. wifi is for when there is no
 # cable to hand
@@ -61,7 +61,7 @@ in
       # in with but root, which takes the fleet's deploy keys and nothing else
       users.mutableUsers = false;
 
-      # nobody reads the manual on the runner
+      # nobody reads the manual on the vine
       documentation.enable = false;
 
       zramSwap.enable = true;
@@ -88,7 +88,7 @@ in
       # joined on first boot by kudzu-join
       services.tailscale.enable = true;
 
-      # announce <hostname>.local so the runner can be found on a lan before
+      # announce <hostname>.local so the vine can be found on a lan before
       # it has joined the tailnet
       services.avahi = {
         enable = true;

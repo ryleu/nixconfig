@@ -20,8 +20,8 @@
       memtest = { };
 
       # serves this machine's sites under kudzu names. its tailnet address,
-      # and the sites runners may reach, are in fleet/fleet.nix
-      kudzu-trellis.email = "riley@ryleu.me";
+      # and the sites vines may reach, are in fleet/fleet.nix
+      kudzu-crown.email = "riley@ryleu.me";
 
       amp = {
         lanPorts = [

@@ -1,5 +1,5 @@
 # hardware-specific config for cairn: raspberry pi 4b, booting from an sd
-# card. the same way kudzu's runners do it, in kudzu/boards
+# card. the same way kudzu's vines do it, in kudzu/boards
 {
   hosts.cairn.modules = [
     (

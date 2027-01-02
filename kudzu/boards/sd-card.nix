@@ -1,4 +1,4 @@
-# what every runner that boots from an sd card shares, whatever the board
+# what every vine that boots from an sd card shares, whatever the board
 { config, lib, ... }:
 {
   imports = [ ./options.nix ];
