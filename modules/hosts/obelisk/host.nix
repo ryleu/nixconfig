@@ -5,6 +5,8 @@
 
     parts = {
       base = { };
+      uefi = { };
+      splash = { };
       server = { };
 
       session.kind = "none";

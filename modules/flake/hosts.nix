@@ -13,18 +13,7 @@ let
   # flatten set into list of configuration options
   pick = set: names: map (name: set.${name}) (lib.filter (name: set ? ${name}) names);
 
-  # recurively collect parts and their dependencies into a deduplicated list of names
-  withRequired =
-    names:
-    let
-      more = lib.unique (
-        # deduplicate
-        # collect names of parts and their immediate dependencies into a flat list
-        names ++ lib.concatMap (n: config.requires.${n} or [ ]) names
-      );
-    in
-    # recursively check for dependencies again if we found any
-    if more == names then names else withRequired more;
+  inherit (config.helpers) withRequired;
 
   # find the settings for a part, throw an error for any required setting that is not set
   settingsFor =
@@ -132,5 +121,18 @@ let
     };
 in
 {
+  # recurively collect parts and their dependencies into a deduplicated list of names
+  helpers.withRequired =
+    names:
+    let
+      more = lib.unique (
+        # deduplicate
+        # collect names of parts and their immediate dependencies into a flat list
+        names ++ lib.concatMap (n: config.requires.${n} or [ ]) names
+      );
+    in
+    # recursively check for dependencies again if we found any
+    if more == names then names else config.helpers.withRequired more;
+
   flake.nixosConfigurations = lib.mapAttrs build config.hosts;
 }

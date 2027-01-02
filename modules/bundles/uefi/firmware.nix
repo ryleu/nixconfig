@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.base = {
+  flake.modules.nixos.uefi = {
     # firmware updater
     services.fwupd.enable = true;
   };

@@ -10,7 +10,14 @@
   ...
 }:
 let
-  deployable = lib.filterAttrs (_: host: host.parts.server != null) config.hosts;
+  # a deploy goes in over ssh, so to every host with sshd, plugged in itself
+  # or by a bundle
+  deployable = lib.filterAttrs (
+    _: host:
+    lib.elem "sshd" (
+      config.helpers.withRequired (lib.attrNames (lib.filterAttrs (_: part: part != null) host.parts))
+    )
+  ) config.hosts;
   # a trellis takes root with the kudzu deploy key, so a deploy to one asks
   # for no password. the key is at this path on a machine that plugs in
   # kudzu-deploy-key

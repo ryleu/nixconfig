@@ -1,5 +1,8 @@
+# a boot splash in place of the boot messages
+#
+#   parts.splash = { };
 {
-  flake.modules.nixos.base =
+  flake.modules.nixos.splash =
     {
       pkgs,
       config,
@@ -41,6 +44,16 @@
     {
       # don't need the stylix theme
       stylix.targets.plymouth.enable = false;
+
+      boot = {
+        # pipe down the kernel. looks bad on plymouth
+        consoleLogLevel = 3;
+        kernelParams = [
+          "quiet"
+          "udev.log_level=3"
+          "systemd.show_status=auto"
+        ];
+      };
 
       boot.plymouth = {
         enable = true;

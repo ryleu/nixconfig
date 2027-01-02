@@ -1,7 +1,7 @@
 # lanzaboote is systemd-boot signed for secureboot
 { inputs, ... }:
 {
-  flake.modules.nixos.base =
+  flake.modules.nixos.uefi =
     { pkgs, ... }:
     {
       imports = [
@@ -14,14 +14,6 @@
           pkiBundle = "/var/lib/sbctl";
           autoGenerateKeys.enable = true;
         };
-
-        # pipe down the kernel. looks bad on plymouth
-        consoleLogLevel = 3;
-        kernelParams = [
-          "quiet"
-          "udev.log_level=3"
-          "systemd.show_status=auto"
-        ];
 
         loader = {
           efi.canTouchEfiVariables = true;

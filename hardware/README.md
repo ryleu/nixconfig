@@ -8,12 +8,14 @@ i use in my day-to-day.
 i own a few different machines, some of which will be present in the nix config at
 any moment in time. here's a list:
 
-- `monument`
-  - Dell PowerEdge R730
-  - this is a server that chills in the basement.
-    it operates mostly as a NAS and a minecraft server runner.
-    i run truenas scale on it, though i want to change it to nixos.
+- [`monument`](../modules/hosts/monument)
+  - Dell PowerEdge R730, ssd boot drive, no gpu
+  - this is a headless server that chills in the basement.
   - the name comes from it being a monumental effort to procure and set up
+- [`cairn`](../modules/hosts/cairn)
+  - Raspberry Pi 4B
+  - sits beside `monument` as its serial console, and serves the installer
+    for when it has to be reinstalled over the network
 - `amulet`
   - ROG Ally Z1 Extreme
   - i play video games on this one. it currently runs Bazzite
@@ -26,7 +28,7 @@ any moment in time. here's a list:
 - [`obelisk`](../modules/hosts/obelisk) (formerly `rectangle`)
   - custom build: AM4 platform, ryzen 5800X, rx7600xt
   - headless server
-- [`runner-01`](../fleet/fleet.nix) (formerly `cairn`)
+- [`runner-01`](../fleet/fleet.nix) (was once called `cairn`)
   - Raspberry Pi 4B
   - the development kudzu runner
 - [`stela`](../modules/hosts/stela) (formerly `ethernet-port`)

@@ -21,6 +21,9 @@
 # it is a much weaker test than memtest86+. it finds memory that is broken,
 # and mostly misses memory that is only wrong now and then
 {
+  # it is signed with the secure boot keys and put beside the boot loader
+  requires.memtest = [ "uefi" ];
+
   flake.modules.nixos.memtest =
     { config, pkgs, ... }:
     let

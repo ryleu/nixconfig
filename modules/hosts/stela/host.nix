@@ -5,6 +5,8 @@
 
     parts = {
       base = { };
+      uefi = { };
+      splash = { };
       desktop = { };
       dev = { };
       work = { };

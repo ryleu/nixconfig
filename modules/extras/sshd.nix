@@ -1,6 +1,9 @@
-# enable ssh and explode skids
+# enable ssh and explode skids. the server and lights-out bundles have this,
+# and so can any machine that is only reached over ssh:
+#
+#   parts.sshd = { };
 {
-  flake.modules.nixos.server = {
+  flake.modules.nixos.sshd = {
     services = {
       fail2ban = {
         enable = true;

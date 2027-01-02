@@ -20,7 +20,8 @@
         bat.enable = true;
         btop = {
           enable = true;
-          package = pkgs.btop-rocm;
+          # amd gpu stats, where amd's library exists
+          package = if pkgs.stdenv.hostPlatform.isx86_64 then pkgs.btop-rocm else pkgs.btop;
         };
       };
     };

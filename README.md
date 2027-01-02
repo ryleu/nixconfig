@@ -35,6 +35,10 @@ from a machine that already runs nixos, this does the same thing:
 sudo disko-install --flake .#<host> --disk main /dev/<device>
 ```
 
+a machine with a network boot server on its lan (`cairn`, for `monument`) can boot
+the same installer with no drive plugged in. the steps are in
+[`modules/bundles/lights-out/netboot.nix`](./modules/bundles/lights-out/netboot.nix).
+
 ## secure boot & tpm unlocking
 
 ### secure boot
