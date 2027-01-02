@@ -14,6 +14,12 @@
         boot = {
           kernelModules = [ "kvm-amd" ];
 
+          # memory between 0x4c75da000 and 0x4c7c17000 gives back bits wrong
+          # (12, 14 and 47), which crashed whatever was put there: amp,
+          # minecraft, fwupd. this keeps the kernel off the 256M around it.
+          # TODO: drop when the bad stick is replaced
+          kernelParams = [ "memmap=0x10000000$0x4c0000000" ];
+
           initrd.availableKernelModules = [
             "nvme"
             "xhci_pci"
